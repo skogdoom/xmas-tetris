@@ -1,9 +1,11 @@
 import { Container, Graphics, Sprite, Texture } from '../../vendor/pixi.min.mjs';
 import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
-import { LEVEL_COUNT } from '../levels.js';
+import { LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
 import { PixelText } from './font.js';
+import { seededRandom } from './pixels.js';
+import { Scenery } from './scenery.js';
 
 export const WIDTH = 480;
 export const HEIGHT = 270;
@@ -18,7 +20,9 @@ const PANEL_W = 58;
 
 const DIM = 0x8c9ac4;
 const GOLD = 0xf2c13d;
-const LEVEL_UP_MS = 1500;
+const LEVEL_UP_MS = 4000;
+const STATS_Y = 86;
+const TOAST_Y = 146;
 
 /** Draws a Game. Holds no rules: everything shown is read from the game each frame. */
 export class View {
@@ -26,7 +30,10 @@ export class View {
   #cells = [];
   #levelUpTimer = 0;
 
-  constructor(stage) {
+  constructor(root) {
+    this.scenery = root.addChild(new Scenery(WIDTH, HEIGHT));
+    this.hud = root.addChild(new Container());
+    const stage = this.hud;
     this.#drawFrames(stage);
 
     const grid = stage.addChild(new Container());
@@ -42,12 +49,12 @@ export class View {
     this.hold.position.set(LEFT_X, BOARD_Y + 14);
     this.next = [0, 1, 2].map((i) => {
       const slot = stage.addChild(new Container());
-      slot.position.set(RIGHT_X, BOARD_Y + 14 + i * 34);
+      slot.position.set(RIGHT_X, BOARD_Y + 13 + i * 33);
       return slot;
     });
 
-    const label = (text, y) => stage.addChild(new PixelText({ text, x: LEFT_X, y, color: DIM }));
-    const value = (y) => stage.addChild(new PixelText({ x: LEFT_X, y }));
+    const label = (text, y) => stage.addChild(new PixelText({ text, x: LEFT_X + 5, y, color: DIM }));
+    const value = (y) => stage.addChild(new PixelText({ x: LEFT_X + 5, y }));
     label('Level', 90);
     this.level = value(100);
     label('To go', 118);
@@ -57,38 +64,51 @@ export class View {
     label('Best', 174);
     this.best = value(184);
     this.practice = stage.addChild(
-      new PixelText({ text: 'Practice', x: LEFT_X, y: 206, color: GOLD }),
+      new PixelText({ text: 'Practice', x: LEFT_X + 5, y: 199, color: GOLD }),
     );
 
-    this.levelUp = stage.addChild(
-      new PixelText({ x: RIGHT_X, y: 150, color: GOLD }),
-    );
-    this.overlay = stage.addChild(new Container());
+    this.toast = stage.addChild(new Container());
+    this.toast.position.set(RIGHT_X, TOAST_Y);
+    this.toast.addChild(panel(new Graphics(), 0, 0, PANEL_W, 42));
+    this.toastLines = [6, 18, 28].map((y, i) =>
+      this.toast.addChild(new PixelText({ x: PANEL_W / 2, y, align: 'center', color: i ? 0xffffff : GOLD })));
+    this.overlay = root.addChild(new Container());
   }
 
-  showLevelUp(level) {
-    this.levelUp.setText(`Level ${level}!`);
+  /** Announces a level and moves the scenery on to it. */
+  showLevel(level, instant = false) {
+    this.scenery.setLevel(level, instant);
+    [`Level ${level}`, ...LEVEL_NAMES[level - 1]].forEach((text, i) => this.toastLines[i].setText(text));
     this.#levelUpTimer = LEVEL_UP_MS;
+    // The frame gathers ice on level 2 and snow from level 3.
+    this.icicles.visible = level >= 2;
+    this.snowCaps.visible = level >= 3;
   }
 
-  clearLevelUp() {
-    this.#levelUpTimer = 0;
+  /** The title shows the finished first chapter behind the logo. */
+  showTitle() {
+    this.scenery.setLevel(4, true);
+    this.hud.visible = false;
+  }
+
+  showGame() {
+    this.hud.visible = true;
   }
 
   /** lines: [{ text, color?, size?, gap? }], centred over the board. Empty hides it. */
-  setOverlay(lines, backdropWidth = BOARD_W) {
+  setOverlay(lines, { width = BOARD_W, height = BOARD_H, alpha = 0.88 } = {}) {
     for (const child of this.overlay.removeChildren()) child.destroy({ children: true });
     if (lines.length === 0) return;
     this.overlay.addChild(
       new Graphics()
-        .rect((WIDTH - backdropWidth) / 2, BOARD_Y, backdropWidth, BOARD_H)
-        .fill({ color: 0x05070f, alpha: 0.88 }),
+        .rect((WIDTH - width) / 2, (HEIGHT - height) / 2, width, height)
+        .fill({ color: 0x05070f, alpha }),
     );
-    const height = ({ size = 1, gap = 8 }) => 7 * size + gap;
-    let y = Math.floor((HEIGHT - lines.reduce((sum, line) => sum + height(line), 0)) / 2);
+    const lineHeight = ({ size = 1, gap = 8 }) => 7 * size + gap;
+    let y = Math.floor((HEIGHT - lines.reduce((sum, line) => sum + lineHeight(line), 0)) / 2);
     for (const line of lines) {
       this.overlay.addChild(new PixelText({ ...line, x: WIDTH / 2, y, align: 'center' }));
-      y += height(line);
+      y += lineHeight(line);
     }
   }
 
@@ -104,7 +124,8 @@ export class View {
     this.practice.visible = practice;
 
     this.#levelUpTimer = Math.max(0, this.#levelUpTimer - ms);
-    this.levelUp.visible = this.#levelUpTimer > 0;
+    this.toast.visible = this.#levelUpTimer > 0;
+    this.scenery.update(ms);
   }
 
   #drawBoard(game, hidePieces) {
@@ -158,14 +179,54 @@ export class View {
 
   #drawFrames(stage) {
     const g = stage.addChild(new Graphics());
-    const panel = (x, y, w, h) =>
-      g.rect(x - 2, y - 2, w + 4, h + 4).fill(0x3d4b7a).rect(x, y, w, h).fill(0x0a0e1f);
-    panel(BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
+    panel(g, BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
     for (let x = 1; x < COLS; x++) g.rect(BOARD_X + x * BLOCK, BOARD_Y, 1, BOARD_H).fill(0x121831);
     for (let y = 1; y < VISIBLE_ROWS; y++) g.rect(BOARD_X, BOARD_Y + y * BLOCK, BOARD_W, 1).fill(0x121831);
-    panel(LEFT_X, BOARD_Y + 14, PANEL_W, 32);
-    panel(RIGHT_X, BOARD_Y + 14, PANEL_W, 100);
-    stage.addChild(new PixelText({ text: 'Hold', x: LEFT_X, y: BOARD_Y, color: DIM }));
-    stage.addChild(new PixelText({ text: 'Next', x: RIGHT_X, y: BOARD_Y, color: DIM }));
+    panel(g, LEFT_X, BOARD_Y, PANEL_W, 46);
+    panel(g, LEFT_X, STATS_Y, PANEL_W, 125);
+    panel(g, RIGHT_X, BOARD_Y, PANEL_W, 114);
+    stage.addChild(new PixelText({ text: 'Hold', x: LEFT_X + 5, y: BOARD_Y + 4, color: DIM }));
+    stage.addChild(new PixelText({ text: 'Next', x: RIGHT_X + 5, y: BOARD_Y + 4, color: DIM }));
+
+    const tops = [
+      [BOARD_X, BOARD_Y, BOARD_W], [LEFT_X, BOARD_Y, PANEL_W],
+      [LEFT_X, STATS_Y, PANEL_W], [RIGHT_X, BOARD_Y, PANEL_W],
+    ];
+    const bottoms = [[LEFT_X, BOARD_Y + 48, PANEL_W], [RIGHT_X, BOARD_Y + 116, PANEL_W]];
+    this.snowCaps = stage.addChild(drawSnowCaps(tops));
+    this.icicles = stage.addChild(drawIcicles(bottoms));
   }
+}
+
+function panel(g, x, y, w, h) {
+  return g.rect(x - 2, y - 2, w + 4, h + 4).fill(0x3d4b7a).rect(x, y, w, h).fill(0x0a0e1f);
+}
+
+/** Uneven snow lying on the top edge of each frame. */
+function drawSnowCaps(edges) {
+  const g = new Graphics();
+  const random = seededRandom(77);
+  for (const [x, y, w] of edges) {
+    for (let i = -3; i < w + 3; i++) {
+      const fromEnd = Math.min(i + 3, w + 2 - i);
+      const h = Math.round(Math.min(fromEnd * 0.8 + 1, 4 + Math.sin((i + x) / 9) * 1.2));
+      const drip = random() < 0.2 ? 2 : random() < 0.4 ? 1 : 0;
+      g.rect(x + i, y - 2 - h, 1, h + 1 + drip).fill(0xeef5ff);
+      g.rect(x + i, y - 2 + drip, 1, 1).fill(0xa9c0e4);
+    }
+  }
+  return g;
+}
+
+function drawIcicles(edges) {
+  const g = new Graphics();
+  const random = seededRandom(78);
+  for (const [x, y, w] of edges) {
+    for (let i = 0; i < w; i += 2 + Math.floor(random() * 4)) {
+      const h = 2 + Math.floor(random() * 6);
+      g.rect(x + i, y, 2, Math.ceil(h / 2)).fill(0xa9d4ee);
+      g.rect(x + i, y, 1, h).fill(0xdff3ff);
+    }
+  }
+  return g;
 }

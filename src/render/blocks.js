@@ -9,8 +9,8 @@ const STYLES = {
   T: { base: '#a765d6', light: '#dcb0f7', dark: '#6b3896', mark: [[2, 3], [3, 3], [4, 3], [5, 3], [3, 4], [4, 4]] },
   S: { base: '#3fa34d', light: '#92dc8c', dark: '#1f6637', mark: [[2, 5], [3, 4], [4, 3], [5, 2]] },
   Z: { base: '#d63a3a', light: '#ff9284', dark: '#8c1f2e', mark: [[2, 2], [3, 3], [4, 4], [5, 5]] },
-  J: { base: '#4668d9', light: '#9db6ff', dark: '#283a91', mark: [[2, 2], [2, 3], [2, 4], [2, 5], [3, 5]] },
-  L: { base: '#e8833a', light: '#ffc48c', dark: '#a04d1c', mark: [[5, 2], [5, 3], [5, 4], [5, 5], [4, 5]] },
+  J: { base: '#4668d9', light: '#9db6ff', dark: '#283a91', mark: [[5, 2], [5, 3], [5, 4], [5, 5], [4, 5]] },
+  L: { base: '#e8833a', light: '#ffc48c', dark: '#a04d1c', mark: [[2, 2], [2, 3], [2, 4], [2, 5], [3, 5]] },
 };
 
 function draw(paint) {

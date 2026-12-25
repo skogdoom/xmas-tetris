@@ -34,6 +34,7 @@ in the browser console.
 
 - `src/core/` game rules, no Pixi and no browser APIs
 - `src/render/` everything drawn with Pixi
-- `src/levels.js` number of levels, lines per level and speed curve
+- `src/render/scenes/` one animated scene per chapter of four levels
+- `src/levels.js` level names, lines per level and speed curve
 - `src/input.js` keyboard handling and key repeat
 - `vendor/` a copy of Pixi 8.24.0

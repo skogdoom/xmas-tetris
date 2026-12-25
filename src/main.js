@@ -8,6 +8,7 @@ import { View, WIDTH, HEIGHT } from './render/view.js';
 const GOLD = 0xf2c13d;
 const RED = 0xff6a5c;
 const DIM = 0x8c9ac4;
+const TITLE_PANEL = { width: 236, height: 176, alpha: 0.72 };
 
 /** ?level=14 starts there, for testing. Returns null when absent or invalid. */
 function practiceLevel() {
@@ -42,13 +43,12 @@ async function main() {
 
   const newGame = () => {
     game = new Game({ startLevel: practice ?? 1 });
-    view.clearLevelUp();
     if (practice) globalThis.xtris = { game };
   };
 
   const show = (next) => {
     screen = next;
-    view.setOverlay(overlayFor(next), next === 'title' ? 300 : undefined);
+    view.setOverlay(overlayFor(next), next === 'title' ? TITLE_PANEL : undefined);
   };
 
   const overlayFor = (name) => {
@@ -90,7 +90,9 @@ async function main() {
 
   const input = new Input(window, (action) => {
     if (action === 'confirm' && (screen === 'title' || screen === 'ended')) {
-      if (screen === 'ended') newGame();
+      newGame();
+      view.showGame();
+      view.showLevel(game.level, true);
       show('playing');
     } else if (action === 'pause' && (screen === 'playing' || screen === 'paused')) {
       show(screen === 'playing' ? 'paused' : 'playing');
@@ -110,6 +112,7 @@ async function main() {
   });
 
   newGame();
+  view.showTitle();
   show('title');
 
   app.ticker.add(({ deltaMS }) => {
@@ -118,12 +121,12 @@ async function main() {
       game.softDrop = input.isHeld('down');
       game.update(deltaMS);
       for (const event of game.drainEvents()) {
-        if (event.type === 'levelUp') view.showLevelUp(event.level);
+        if (event.type === 'levelUp') view.showLevel(event.level);
         if (event.type === 'over' || event.type === 'won') endGame();
       }
     }
     view.update(game, {
-      ms: screen === 'playing' ? deltaMS : 0,
+      ms: screen === 'paused' ? 0 : deltaMS,
       highScore: records.highScore,
       practice: practice !== null,
       hidePieces: screen === 'title' || screen === 'paused',
