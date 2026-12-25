@@ -31,6 +31,20 @@ Add `?level=14` to the address to start on that level. Such runs are marked
 PRACTICE and never saved, and N skips to the next level. The running game is then available as `xtris.game`
 in the browser console.
 
+## Publish on GitHub Pages
+
+A Pages site is **public**, even when the repository is private.
+
+1. In the repository on GitHub, open Settings > Pages and set Source to "GitHub Actions".
+   A private repository needs a paid GitHub plan for this.
+2. Open Actions > "Publish to GitHub Pages" > Run workflow, on the default branch.
+
+It runs the tests, builds `dist/` and publishes it. Nothing is published until
+you start it by hand. `npm run preview` builds and shows the same files locally.
+`dist/` also works on any other static web host.
+
+To take the site down, open Settings > Pages and choose "Unpublish site".
+
 ## Layout
 
 - `src/core/` game rules, no Pixi and no browser APIs
