@@ -16,6 +16,7 @@ const SNOW_SHADE = { far: '#6f88b4', mid: '#86a2c8', near: '#a3bfe0' };
 const SANTA_SPEED = 13; // pixels per second
 const SANTA_REST_MS = 6000;
 const SANTA_MARGIN = 45;
+const SANTA_ENTRY = 15; // the first time he is already stepping into view
 const SANTA_DEPTH = 18; // how far below the ground line he walks
 
 function paintSky(c, random) {
@@ -54,7 +55,7 @@ function paintHills(c, step) {
     const top = 158 + Math.sin(x / 43 + 1) * 12 + Math.sin(x / 17) * 4 + Math.sin(x / 7) * 1.5;
     for (let y = Math.round(top); y < c.height; y++) {
       const depth = y - top;
-      const capped = step >= 3 && dither(x, y, 1 - depth / 26);
+      const capped = step >= 3 && dither(x, y, 1 - depth / (step === 3 ? 10 : 26));
       c.set(x, y, capped ? '#6c7cae' : dither(x, y, depth / 50) ? '#33447a' : '#3c4a80');
     }
   }
@@ -86,7 +87,8 @@ function paintSpruce(c, random, cx, baseY, height, kind, step) {
       if (step >= 3) {
         // Snow lies on each shelf of branches, with a ragged lower edge.
         const from = 0.3 - Math.abs(side) * 0.1;
-        const to = 0.52 + Math.abs(side) * 0.36 + (random() - 0.5) * 0.22;
+        const cover = step === 3 ? 0.36 : 0.52; // level 3 is only the first dusting
+        const to = cover + Math.abs(side) * (step === 3 ? 0.2 : 0.36) + (random() - 0.5) * 0.22;
         if (phase > from && phase < to) {
           color = side > 0.2 || phase > to - 0.1 ? SNOW_SHADE[kind] : colors.snow;
         }
@@ -98,7 +100,7 @@ function paintSpruce(c, random, cx, baseY, height, kind, step) {
 }
 
 export function groundY(x, step) {
-  const deep = step >= 4 ? 4 : step >= 3 ? 2 : 0;
+  const deep = step >= 4 ? 5 : step >= 3 ? 1 : 0;
   return Math.round(244 + Math.sin(x / 60 + 2) * 4 + Math.sin(x / 23) * 1.5) - deep;
 }
 
@@ -106,9 +108,10 @@ function paintGround(c, random, step) {
   const palettes = {
     1: ['#2c4048', '#1f2f3a', '#16222e'],
     2: ['#7e9cae', '#3e5868', '#22333f'],
-    3: ['#eef5ff', '#bcd0ec', '#8aa3cf'],
+    3: ['#c9d9ea', '#7f98b4', '#4a6480'],
+    4: ['#eef5ff', '#bcd0ec', '#8aa3cf'],
   };
-  const [top, middle, bottom] = palettes[Math.min(3, step)];
+  const [top, middle, bottom] = palettes[step];
   for (let x = 0; x < c.width; x++) {
     const start = groundY(x, step);
     for (let y = start; y < c.height; y++) {
@@ -120,7 +123,7 @@ function paintGround(c, random, step) {
     }
   }
   // Grass, standing in the cold and slowly buried.
-  const blades = step >= 3 ? 45 : 170;
+  const blades = step >= 4 ? 45 : 170;
   const grass = step === 1 ? ['#3f5a52', '#304842'] : ['#c6dbe4', '#7c98a8'];
   for (let i = 0; i < blades; i++) {
     const x = Math.floor(random() * c.width);
@@ -150,7 +153,7 @@ function paintStump(c, x, step) {
 
 /** The forest floor between the far trees and the foreground. */
 function paintForestFloor(c, step) {
-  const [light, dark] = [['#2a3d5c', '#22344a'], ['#4c6688', '#34496a'], ['#a9bfe2', '#7f98c6']][Math.min(3, step) - 1];
+  const [light, dark] = [['#2a3d5c', '#22344a'], ['#4c6688', '#34496a'], ['#7890b6', '#566f98'], ['#a9bfe2', '#7f98c6']][step - 1];
   for (let x = 0; x < c.width; x++) {
     const top = Math.round(210 + Math.sin(x / 37) * 3);
     for (let y = top; y < c.height; y++) c.set(x, y, dither(x, y, (y - top) / 34) ? dark : light);
@@ -246,7 +249,7 @@ export class ForestScene extends Container {
     const sprite = this.back.addChild(new Sprite(this.#backdrops.get(step)));
     sprite.alpha = instant ? 1 : 0;
     if (step >= 4 && this.#step < 4) {
-      this.#santaX = -SANTA_MARGIN;
+      this.#santaX = -SANTA_ENTRY;
       this.#santaDirection = 1;
       this.#santaRest = 0;
     }

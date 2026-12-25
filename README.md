@@ -27,7 +27,7 @@ Then open http://localhost:8080. Run the tests with `npm test`.
 ## Testing a level
 
 Add `?level=14` to the address to start on that level. Such runs are marked
-PRACTICE and never saved. The running game is then available as `xtris.game`
+PRACTICE and never saved, and N skips to the next level. The running game is then available as `xtris.game`
 in the browser console.
 
 ## Layout

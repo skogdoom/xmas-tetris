@@ -129,6 +129,14 @@ export class Game {
     return true;
   }
 
+  /** Testing aid: jumps to the start of the next level, keeping the board. */
+  skipLevel() {
+    if (this.phase !== 'falling' || this.level >= LEVEL_COUNT) return;
+    this.lines = this.level * LINES_PER_LEVEL;
+    this.level++;
+    this.events.push({ type: 'levelUp', level: this.level });
+  }
+
   #fits(piece) {
     return this.cells(piece).every(
       ([x, y]) => x >= 0 && x < COLS && y >= 0 && y < ROWS && !this.board[y][x],

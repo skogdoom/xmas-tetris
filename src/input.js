@@ -13,6 +13,7 @@ const KEYS = {
   KeyP: 'pause',
   Escape: 'pause',
   Enter: 'confirm',
+  KeyN: 'nextLevel',
 };
 
 /** Keyboard input. onPress gets each action once; left/right repeat through update(). */

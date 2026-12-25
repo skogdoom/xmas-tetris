@@ -85,9 +85,9 @@ export class View {
     this.snowCaps.visible = level >= 3;
   }
 
-  /** The title shows the finished first chapter behind the logo. */
-  showTitle() {
-    this.scenery.setLevel(4, true);
+  /** The title shows the scene of the given level behind the logo. */
+  showTitle(level) {
+    this.scenery.setLevel(level, true);
     this.hud.visible = false;
   }
 

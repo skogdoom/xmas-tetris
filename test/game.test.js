@@ -153,6 +153,15 @@ test('five lines on the last level win the game', () => {
   assert.equal(game.level, LEVEL_COUNT);
 });
 
+test('skipping a level lands at the start of the next one', () => {
+  const game = new Game({ startLevel: LEVEL_COUNT - 1 });
+  game.skipLevel();
+  assert.equal(game.level, LEVEL_COUNT);
+  assert.equal(game.linesLeftInLevel, 5);
+  game.skipLevel();
+  assert.equal(game.level, LEVEL_COUNT);
+});
+
 test('hold swaps once per piece', () => {
   const game = new Game();
   const first = game.piece.type;

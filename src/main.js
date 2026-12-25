@@ -8,6 +8,7 @@ import { View, WIDTH, HEIGHT } from './render/view.js';
 const GOLD = 0xf2c13d;
 const RED = 0xff6a5c;
 const DIM = 0x8c9ac4;
+const TITLE_LEVEL = 4;
 const TITLE_PANEL = { width: 236, height: 176, alpha: 0.72 };
 
 /** ?level=14 starts there, for testing. Returns null when absent or invalid. */
@@ -59,7 +60,9 @@ async function main() {
         { text: 'Up/X  turn right    Z  turn left' },
         { text: 'Space  drop    C  hold    P  pause', gap: 24 },
         { text: 'Press Enter to start', color: GOLD, gap: 24 },
-        { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
+        practice
+          ? { text: `Practice from level ${practice}   N  next level`, color: DIM }
+          : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
       ];
     }
     if (name === 'paused') {
@@ -103,6 +106,7 @@ async function main() {
       if (action === 'rotateLeft') game.rotate(-1);
       if (action === 'hardDrop') game.hardDrop();
       if (action === 'hold') game.hold();
+      if (action === 'nextLevel' && practice) game.skipLevel();
     }
   });
 
@@ -112,7 +116,7 @@ async function main() {
   });
 
   newGame();
-  view.showTitle();
+  view.showTitle(practice ?? TITLE_LEVEL);
   show('title');
 
   app.ticker.add(({ deltaMS }) => {
