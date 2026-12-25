@@ -197,7 +197,7 @@ export class Game {
       this.clearingRows = full;
       this.clearTimer = CLEAR_MS;
       this.phase = 'clearing';
-      this.events.push({ type: 'clear', count: full.length });
+      this.events.push({ type: 'clear', rows: full });
     } else if (cells.every(([, y]) => y < HIDDEN_ROWS)) {
       this.#gameOver();
     } else {

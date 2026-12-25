@@ -2,10 +2,10 @@ const KEY = 'x-tris';
 
 export function loadRecords() {
   try {
-    const { highScore, highestLevel } = JSON.parse(localStorage.getItem(KEY)) ?? {};
-    return { highScore: Number(highScore) || 0, highestLevel: Number(highestLevel) || 1 };
+    const { highScore, highestLevel, muted } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    return { highScore: Number(highScore) || 0, highestLevel: Number(highestLevel) || 1, muted: muted === true };
   } catch {
-    return { highScore: 0, highestLevel: 1 };
+    return { highScore: 0, highestLevel: 1, muted: false };
   }
 }
 

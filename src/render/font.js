@@ -24,6 +24,14 @@ const GLYPHS = {
   '/': '00 01 02 04 08 10 00', '+': '00 04 04 1F 04 04 00', "'": '0C 04 08 00 00 00 00',
 };
 
+/** A glyph as rows of true and false. */
+export function glyphBits(char) {
+  return (GLYPHS[char] ?? GLYPHS['?']).split(' ').map((hex) => {
+    const bits = parseInt(hex, 16);
+    return Array.from({ length: GLYPH_WIDTH }, (_, x) => Boolean(bits & (1 << (GLYPH_WIDTH - 1 - x))));
+  });
+}
+
 const textures = new Map();
 
 function glyphTexture(char) {
@@ -33,11 +41,10 @@ function glyphTexture(char) {
     canvas.height = GLYPH_HEIGHT;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
-    (GLYPHS[char] ?? GLYPHS['?']).split(' ').forEach((hex, y) => {
-      const bits = parseInt(hex, 16);
-      for (let x = 0; x < GLYPH_WIDTH; x++) {
-        if (bits & (1 << (GLYPH_WIDTH - 1 - x))) ctx.fillRect(x, y, 1, 1);
-      }
+    glyphBits(char).forEach((row, y) => {
+      row.forEach((on, x) => {
+        if (on) ctx.fillRect(x, y, 1, 1);
+      });
     });
     textures.set(char, Texture.from(canvas));
   }

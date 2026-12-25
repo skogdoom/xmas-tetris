@@ -22,6 +22,7 @@ Then open http://localhost:8080. Run the tests with `npm test`.
 | Space | Hard drop |
 | C | Hold |
 | P or Esc | Pause |
+| M | Sound on/off |
 | Enter | Start / play again |
 
 ## Testing a level
@@ -33,6 +34,7 @@ in the browser console.
 ## Layout
 
 - `src/core/` game rules, no Pixi and no browser APIs
+- `src/audio/` melodies, instruments and what plays on each level
 - `src/render/` everything drawn with Pixi
 - `src/render/scenes/` one animated scene per chapter of four levels
 - `src/levels.js` level names, lines per level and speed curve

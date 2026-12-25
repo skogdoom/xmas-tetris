@@ -13,6 +13,7 @@ const KEYS = {
   KeyP: 'pause',
   Escape: 'pause',
   Enter: 'confirm',
+  KeyM: 'mute',
   KeyN: 'nextLevel',
 };
 

@@ -3,7 +3,9 @@ import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
 import { LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
+import { Particles } from './effects.js';
 import { PixelText } from './font.js';
+import { logoTexture } from './logo.js';
 import { seededRandom } from './pixels.js';
 import { Scenery } from './scenery.js';
 
@@ -33,6 +35,7 @@ export class View {
 
   constructor(root) {
     this.scenery = root.addChild(new Scenery(WIDTH, HEIGHT));
+    this.fireworks = root.addChild(new Particles());
     this.hud = root.addChild(new Container());
     const stage = this.hud;
     this.#drawFrames(stage);
@@ -73,7 +76,11 @@ export class View {
     this.toast.addChild(panel(new Graphics(), 0, 0, PANEL_W, 42));
     this.toastLines = [6, 18, 28].map((y, i) =>
       this.toast.addChild(new PixelText({ x: PANEL_W / 2, y, align: 'center', color: i ? 0xffffff : GOLD })));
+    this.muted = root.addChild(new PixelText({ text: 'Muted', x: WIDTH - 6, y: HEIGHT - 12, align: 'right', color: GOLD }));
+    this.puffs = stage.addChild(new Particles());
     this.overlay = root.addChild(new Container());
+    this.logo = root.addChild(new Sprite(logoTexture('X-TRIS')));
+    this.logo.position.set(Math.round((WIDTH - this.logo.width) / 2) + 3, 28);
   }
 
   /** Announces a level and moves the scenery on to it. */
@@ -92,30 +99,41 @@ export class View {
   showTitle(level) {
     this.scenery.setLevel(level, true);
     this.hud.visible = false;
+    this.logo.visible = true;
+  }
+
+  /** Snow flies from cleared rows. */
+  showClear(rows) {
+    for (const row of rows) {
+      if (row >= HIDDEN_ROWS) this.puffs.snowBurst(BOARD_X, BOARD_Y + (row - HIDDEN_ROWS) * BLOCK, BOARD_W, BLOCK);
+    }
   }
 
   showGame() {
+    this.logo.visible = false;
+    this.fireworks.clear();
+    this.puffs.clear();
     this.hud.visible = true;
   }
 
   /** lines: [{ text, color?, size?, gap? }], centred over the board. Empty hides it. */
-  setOverlay(lines, { width = BOARD_W, height = BOARD_H, alpha = 0.88 } = {}) {
+  setOverlay(lines, { width = BOARD_W, height = BOARD_H, alpha = 0.88, y: top = (HEIGHT - height) / 2 } = {}) {
     for (const child of this.overlay.removeChildren()) child.destroy({ children: true });
     if (lines.length === 0) return;
     this.overlay.addChild(
       new Graphics()
-        .rect((WIDTH - width) / 2, (HEIGHT - height) / 2, width, height)
+        .rect((WIDTH - width) / 2, top, width, height)
         .fill({ color: 0x05070f, alpha }),
     );
     const lineHeight = ({ size = 1, gap = 8 }) => 7 * size + gap;
-    let y = Math.floor((HEIGHT - lines.reduce((sum, line) => sum + lineHeight(line), 0)) / 2);
+    let y = Math.floor(top + (height - lines.reduce((sum, line) => sum + lineHeight(line), 0)) / 2);
     for (const line of lines) {
       this.overlay.addChild(new PixelText({ ...line, x: WIDTH / 2, y, align: 'center' }));
       y += lineHeight(line);
     }
   }
 
-  update(game, { ms, highScore, practice, hidePieces }) {
+  update(game, { ms, highScore, practice, hidePieces, muted }) {
     this.#drawBoard(game, hidePieces);
     this.#drawPreview(this.hold, hidePieces ? null : game.held, game.canHold ? 1 : 0.35);
     game.nextPieces.forEach((type, i) => this.#drawPreview(this.next[i], hidePieces ? null : type));
@@ -125,10 +143,17 @@ export class View {
     this.score.setText(game.score);
     this.best.setText(highScore);
     this.practice.visible = practice;
+    this.muted.visible = muted;
 
     this.#levelUpTimer = Math.max(0, this.#levelUpTimer - ms);
     this.toast.visible = this.#levelUpTimer > 0;
     this.scenery.update(ms);
+    this.puffs.update(ms);
+    this.fireworks.update(ms);
+    if (game.phase === 'won' && Math.random() < ms / 450) {
+      const left = Math.random() < 0.4;
+      this.fireworks.firework(left ? 15 + Math.random() * 90 : 315 + Math.random() * 150, 20 + Math.random() * 110);
+    }
     this.#lightTime += ms;
     for (const bulb of this.fairyLights.children) {
       bulb.alpha = (bulb.group + Math.floor(this.#lightTime / 500)) % 4 === 0 ? 0.3 : 1;
