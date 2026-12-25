@@ -1,18 +1,17 @@
 import { glyphBits, GLYPH_HEIGHT, GLYPH_WIDTH } from './font.js';
 import { PixelCanvas } from './pixels.js';
 
-const SCALE = 6;
 const MARGIN = 6;
 
 /** The title in candy-cane letters with snow on top. */
-export function logoTexture(text) {
+export function logoTexture(text, scale = 6) {
   const c = new PixelCanvas(
-    text.length * (GLYPH_WIDTH + 1) * SCALE + MARGIN * 2,
-    GLYPH_HEIGHT * SCALE + MARGIN * 2,
+    text.length * (GLYPH_WIDTH + 1) * scale + MARGIN * 2,
+    GLYPH_HEIGHT * scale + MARGIN * 2,
   );
   const inside = (px, py) => {
-    const x = Math.floor((px - MARGIN) / SCALE);
-    const y = Math.floor((py - MARGIN) / SCALE);
+    const x = Math.floor((px - MARGIN) / scale);
+    const y = Math.floor((py - MARGIN) / scale);
     const letter = text[Math.floor(x / (GLYPH_WIDTH + 1))];
     const column = x % (GLYPH_WIDTH + 1);
     if (x < 0 || y < 0 || y >= GLYPH_HEIGHT || column >= GLYPH_WIDTH || !letter) return false;

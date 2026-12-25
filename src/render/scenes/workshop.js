@@ -148,6 +148,7 @@ export class WorkshopScene extends Scene {
 
   constructor(width, height) {
     super(width, height);
+    this.topColor = '#3a2230';
     const random = seededRandom(33);
     // Snow outside the windows only.
     this.flakes = WINDOWS.flatMap((pane) => Array.from({ length: 16 }, () => {

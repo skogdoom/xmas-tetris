@@ -58,6 +58,7 @@ export class VillageScene extends Scene {
 
   constructor(width, height) {
     super(width, height);
+    this.topColor = '#0c1236';
     this.addStars(20, 7);
     const glow = (x, y, radius, alpha, tint = 0xffb84a) => {
       const sprite = new Sprite(cached(`glow:${radius}`, () => glowTexture(radius)));

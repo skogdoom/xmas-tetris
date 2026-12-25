@@ -160,6 +160,7 @@ export class HolyNightScene extends Scene {
 
   constructor(width, height) {
     super(width, height);
+    this.topColor = '#080c2a';
     this.addStars(34, 10);
 
     this.aurora = this.fromStep(3, new Container());

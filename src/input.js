@@ -17,29 +17,37 @@ const KEYS = {
   KeyN: 'nextLevel',
 };
 
-/** Keyboard input. onPress gets each action once; left/right repeat through update(). */
+/** Held actions from keys and touch buttons. onPress gets each once; left/right repeat through update(). */
 export class Input {
   #held = new Set();
   #direction = 0;
   #timer = 0;
+  #onPress;
 
   constructor(target, onPress) {
+    this.#onPress = onPress;
     target.addEventListener('keydown', (e) => {
       const action = KEYS[e.code];
       if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      if (e.repeat || this.#held.has(action)) return;
-      this.#held.add(action);
-      if (action === 'left' || action === 'right') this.#setDirection(action === 'left' ? -1 : 1);
-      onPress(action);
+      if (!e.repeat) this.press(action);
     });
     target.addEventListener('keyup', (e) => {
-      const action = KEYS[e.code];
-      if (!action) return;
-      this.#held.delete(action);
-      if (action === 'left' && this.#direction === -1) this.#setDirection(this.isHeld('right') ? 1 : 0);
-      if (action === 'right' && this.#direction === 1) this.#setDirection(this.isHeld('left') ? -1 : 0);
+      if (KEYS[e.code]) this.release(KEYS[e.code]);
     });
+  }
+
+  press(action) {
+    if (this.#held.has(action)) return;
+    this.#held.add(action);
+    if (action === 'left' || action === 'right') this.#setDirection(action === 'left' ? -1 : 1);
+    this.#onPress(action);
+  }
+
+  release(action) {
+    this.#held.delete(action);
+    if (action === 'left' && this.#direction === -1) this.#setDirection(this.isHeld('right') ? 1 : 0);
+    if (action === 'right' && this.#direction === 1) this.#setDirection(this.isHeld('left') ? -1 : 0);
   }
 
   isHeld(action) {

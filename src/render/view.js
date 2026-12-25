@@ -5,26 +5,16 @@ import { LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
 import { Particles } from './effects.js';
 import { PixelText } from './font.js';
+import { BOARD_H, BOARD_W, PANEL_W, SCENE_H, SCENE_W } from './layout.js';
 import { logoTexture } from './logo.js';
 import { seededRandom } from './pixels.js';
 import { Scenery } from './scenery.js';
 
-export const WIDTH = 480;
-export const HEIGHT = 270;
-
-const BOARD_W = COLS * BLOCK;
-const BOARD_H = VISIBLE_ROWS * BLOCK;
-const BOARD_X = (WIDTH - BOARD_W) / 2;
-const BOARD_Y = (HEIGHT - BOARD_H) / 2;
-const LEFT_X = BOARD_X - 70;
-const RIGHT_X = BOARD_X + BOARD_W + 12;
-const PANEL_W = 58;
-
 const DIM = 0x8c9ac4;
 const GOLD = 0xf2c13d;
 const LEVEL_UP_MS = 4000;
-const STATS_Y = 86;
-const TOAST_Y = 146;
+const TOAST_H = 42;
+const PAN_MS = 52000; // there and back again
 
 /** Draws a Game. Holds no rules: everything shown is read from the game each frame. */
 export class View {
@@ -32,67 +22,96 @@ export class View {
   #cells = [];
   #levelUpTimer = 0;
   #lightTime = 0;
+  #panTime = 0;
+  #level = 1;
 
   constructor(root) {
-    this.scenery = root.addChild(new Scenery(WIDTH, HEIGHT));
-    this.fireworks = root.addChild(new Particles());
+    this.sky = root.addChild(new Sprite(Texture.WHITE));
+    this.world = root.addChild(new Container());
+    this.scenery = this.world.addChild(new Scenery(SCENE_W, SCENE_H));
+    this.fireworks = this.world.addChild(new Particles());
+    this.curtains = root.addChild(new Graphics());
     this.hud = root.addChild(new Container());
+    this.muted = root.addChild(new PixelText({ text: 'Muted', align: 'right', color: GOLD }));
+    this.overlay = root.addChild(new Container());
+    this.logo = root.addChild(new Sprite());
+  }
+
+  /** Builds the panels for a layout. Can be called again when the screen changes. */
+  setLayout(layout) {
+    this.layout = layout;
+    const { width, height, board, hold, next, stats, toast, world, title } = layout;
+    this.sky.setSize(width, height);
+    this.world.position.set(world.x, world.y);
+    this.curtains.clear();
+    if (world.x > 0) {
+      this.curtains.rect(0, 0, world.x, height).rect(world.x + SCENE_W, 0, width - world.x - SCENE_W, height).fill(0x05070f);
+    }
+    this.muted.position.set(width - 6, height - 12);
+    if (this.logo.texture !== Texture.EMPTY) this.logo.texture.destroy(true);
+    this.logo.texture = logoTexture('X-TRIS', title.logoScale);
+    this.logo.position.set(Math.round((width - this.logo.texture.width) / 2) + title.logoScale / 2, title.logoY);
+
+    for (const child of this.hud.removeChildren()) child.destroy({ children: true });
     const stage = this.hud;
     this.#drawFrames(stage);
 
     const grid = stage.addChild(new Container());
-    grid.position.set(BOARD_X, BOARD_Y);
-    for (let i = 0; i < COLS * VISIBLE_ROWS; i++) {
+    grid.position.set(board.x, board.y);
+    this.#cells = Array.from({ length: COLS * VISIBLE_ROWS }, (_, i) => {
       const sprite = grid.addChild(new Sprite(Texture.WHITE));
       sprite.position.set((i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK);
       sprite.setSize(BLOCK);
-      this.#cells.push(sprite);
-    }
+      return sprite;
+    });
 
     this.hold = stage.addChild(new Container());
-    this.hold.position.set(LEFT_X, BOARD_Y + 14);
+    this.hold.position.set(hold.x, hold.y + 14);
     this.next = [0, 1, 2].map((i) => {
       const slot = stage.addChild(new Container());
-      slot.position.set(RIGHT_X, BOARD_Y + 13 + i * 33);
+      slot.position.set(next.x, next.y + next.pitch / 2 - 3 + i * next.pitch);
       return slot;
     });
 
-    const label = (text, y) => stage.addChild(new PixelText({ text, x: LEFT_X + 5, y, color: DIM }));
-    const value = (y) => stage.addChild(new PixelText({ x: LEFT_X + 5, y }));
-    label('Level', 90);
-    this.level = value(100);
-    label('To go', 118);
-    this.toGo = value(128);
-    label('Score', 146);
-    this.score = value(156);
-    label('Best', 174);
-    this.best = value(184);
-    this.practice = stage.addChild(
-      new PixelText({ text: 'Practice', x: LEFT_X + 5, y: 199, color: GOLD }),
-    );
+    const row = (text, i) => {
+      const y = stats.y + 4 + i * stats.pitch;
+      stage.addChild(new PixelText({ text, x: stats.x + 5, y, color: DIM }));
+      return stage.addChild(new PixelText({ x: stats.x + 5, y: y + stats.valueY }));
+    };
+    this.level = row('Level', 0);
+    this.toGo = row('To go', 1);
+    this.score = row('Score', 2);
+    this.best = stats.best ? row('Best', 3) : null;
+    this.practice = stats.best
+      ? stage.addChild(new PixelText({ text: 'Practice', x: stats.x + 5, y: stats.y + 113, color: GOLD }))
+      : null;
 
     this.toast = stage.addChild(new Container());
-    this.toast.position.set(RIGHT_X, TOAST_Y);
-    this.toast.addChild(panel(new Graphics(), 0, 0, PANEL_W, 42));
+    this.toast.position.set(toast.x, toast.y);
+    this.toast.addChild(panel(new Graphics(), 0, 0, PANEL_W, TOAST_H));
     this.toastLines = [6, 18, 28].map((y, i) =>
       this.toast.addChild(new PixelText({ x: PANEL_W / 2, y, align: 'center', color: i ? 0xffffff : GOLD })));
-    this.muted = root.addChild(new PixelText({ text: 'Muted', x: WIDTH - 6, y: HEIGHT - 12, align: 'right', color: GOLD }));
     this.puffs = stage.addChild(new Particles());
-    this.overlay = root.addChild(new Container());
-    this.logo = root.addChild(new Sprite(logoTexture('X-TRIS')));
-    this.logo.position.set(Math.round((WIDTH - this.logo.width) / 2) + 3, 28);
+    this.#dressForLevel();
   }
 
-  /** Announces a level and moves the scenery on to it. */
-  showLevel(level, instant = false) {
-    this.scenery.setLevel(level, instant);
+  /** Signs and frame decorations for the current level. */
+  #dressForLevel() {
+    const level = this.#level;
     [`Level ${level}`, ...LEVEL_NAMES[level - 1]].forEach((text, i) => this.toastLines[i].setText(text));
-    this.#levelUpTimer = LEVEL_UP_MS;
     // The frame gathers ice on level 2 and snow from level 3.
     const indoors = level >= 17 && level <= 20; // the workshop
     this.icicles.visible = level >= 2 && !indoors;
     this.snowCaps.visible = level >= 3 && !indoors;
     this.fairyLights.visible = level >= 14;
+  }
+
+  /** Announces a level and moves the scenery on to it. */
+  showLevel(level, instant = false) {
+    this.scenery.setLevel(level, instant);
+    this.#levelUpTimer = LEVEL_UP_MS;
+    this.#level = level;
+    this.#dressForLevel();
   }
 
   /** The title shows the scene of the given level behind the logo. */
@@ -104,8 +123,9 @@ export class View {
 
   /** Snow flies from cleared rows. */
   showClear(rows) {
+    const { x, y } = this.layout.board;
     for (const row of rows) {
-      if (row >= HIDDEN_ROWS) this.puffs.snowBurst(BOARD_X, BOARD_Y + (row - HIDDEN_ROWS) * BLOCK, BOARD_W, BLOCK);
+      if (row >= HIDDEN_ROWS) this.puffs.snowBurst(x, y + (row - HIDDEN_ROWS) * BLOCK, BOARD_W, BLOCK);
     }
   }
 
@@ -116,19 +136,21 @@ export class View {
     this.hud.visible = true;
   }
 
-  /** lines: [{ text, color?, size?, gap? }], centred over the board. Empty hides it. */
-  setOverlay(lines, { width = BOARD_W, height = BOARD_H, alpha = 0.88, y: top = (HEIGHT - height) / 2 } = {}) {
+  /** lines: [{ text, color?, size?, gap? }], centred over the board or the title panel. Empty hides it. */
+  setOverlay(lines, { title = false } = {}) {
     for (const child of this.overlay.removeChildren()) child.destroy({ children: true });
     if (lines.length === 0) return;
+    const { width, board, title: t } = this.layout;
+    const box = title
+      ? { x: (width - t.panelW) / 2, y: t.panelY, w: t.panelW, h: t.panelH, alpha: 0.75 }
+      : { x: board.x, y: board.y, w: BOARD_W, h: BOARD_H, alpha: 0.88 };
     this.overlay.addChild(
-      new Graphics()
-        .rect((WIDTH - width) / 2, top, width, height)
-        .fill({ color: 0x05070f, alpha }),
+      new Graphics().rect(Math.floor(box.x), box.y, box.w, box.h).fill({ color: 0x05070f, alpha: box.alpha }),
     );
     const lineHeight = ({ size = 1, gap = 8 }) => 7 * size + gap;
-    let y = Math.floor(top + (height - lines.reduce((sum, line) => sum + lineHeight(line), 0)) / 2);
+    let y = Math.floor(box.y + (box.h - lines.reduce((sum, line) => sum + lineHeight(line), 0)) / 2);
     for (const line of lines) {
-      this.overlay.addChild(new PixelText({ ...line, x: WIDTH / 2, y, align: 'center' }));
+      this.overlay.addChild(new PixelText({ ...line, x: Math.floor(box.x + box.w / 2), y, align: 'center' }));
       y += lineHeight(line);
     }
   }
@@ -141,13 +163,15 @@ export class View {
     this.level.setText(`${game.level}/${LEVEL_COUNT}`);
     this.toGo.setText(game.linesLeftInLevel);
     this.score.setText(game.score);
-    this.best.setText(highScore);
-    this.practice.visible = practice;
-    this.muted.visible = muted;
+    this.best?.setText(highScore);
+    if (this.practice) this.practice.visible = practice;
+    this.muted.visible = muted && this.layout.kind === 'desktop'; // touch has a button for it
 
     this.#levelUpTimer = Math.max(0, this.#levelUpTimer - ms);
     this.toast.visible = this.#levelUpTimer > 0;
     this.scenery.update(ms);
+    this.sky.tint = this.scenery.topColor;
+    this.#pan(ms);
     this.puffs.update(ms);
     this.fireworks.update(ms);
     if (game.phase === 'won' && Math.random() < ms / 450) {
@@ -158,6 +182,16 @@ export class View {
     for (const bulb of this.fairyLights.children) {
       bulb.alpha = (bulb.group + Math.floor(this.#lightTime / 500)) % 4 === 0 ? 0.3 : 1;
     }
+  }
+
+  /** On a narrow screen the view drifts over the scene, resting at each side. */
+  #pan(ms) {
+    const { x, pan } = this.layout.world;
+    if (pan === 0) return;
+    this.#panTime += ms;
+    const swing = Math.cos((this.#panTime / PAN_MS) * Math.PI * 2) * 1.25;
+    const t = (1 - Math.max(-1, Math.min(1, swing))) / 2;
+    this.world.x = x - Math.round(t * pan);
   }
 
   #drawBoard(game, hidePieces) {
@@ -210,21 +244,22 @@ export class View {
   }
 
   #drawFrames(stage) {
+    const { board, hold, next, stats } = this.layout;
     const g = stage.addChild(new Graphics());
-    panel(g, BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
-    for (let x = 1; x < COLS; x++) g.rect(BOARD_X + x * BLOCK, BOARD_Y, 1, BOARD_H).fill(0x121831);
-    for (let y = 1; y < VISIBLE_ROWS; y++) g.rect(BOARD_X, BOARD_Y + y * BLOCK, BOARD_W, 1).fill(0x121831);
-    panel(g, LEFT_X, BOARD_Y, PANEL_W, 46);
-    panel(g, LEFT_X, STATS_Y, PANEL_W, 125);
-    panel(g, RIGHT_X, BOARD_Y, PANEL_W, 114);
-    stage.addChild(new PixelText({ text: 'Hold', x: LEFT_X + 5, y: BOARD_Y + 4, color: DIM }));
-    stage.addChild(new PixelText({ text: 'Next', x: RIGHT_X + 5, y: BOARD_Y + 4, color: DIM }));
+    panel(g, board.x, board.y, BOARD_W, BOARD_H);
+    for (let x = 1; x < COLS; x++) g.rect(board.x + x * BLOCK, board.y, 1, BOARD_H).fill(0x121831);
+    for (let y = 1; y < VISIBLE_ROWS; y++) g.rect(board.x, board.y + y * BLOCK, BOARD_W, 1).fill(0x121831);
+    for (const { x, y, h } of [hold, stats, next]) panel(g, x, y, PANEL_W, h);
+    stage.addChild(new PixelText({ text: 'Hold', x: hold.x + 5, y: hold.y + 4, color: DIM }));
+    stage.addChild(new PixelText({ text: 'Next', x: next.x + 5, y: next.y + 4, color: DIM }));
 
-    const tops = [
-      [BOARD_X, BOARD_Y, BOARD_W], [LEFT_X, BOARD_Y, PANEL_W],
-      [LEFT_X, STATS_Y, PANEL_W], [RIGHT_X, BOARD_Y, PANEL_W],
-    ];
-    const bottoms = [[LEFT_X, BOARD_Y + 48, PANEL_W], [RIGHT_X, BOARD_Y + 116, PANEL_W]];
+    // Snow needs open air above a panel, and ice needs it below.
+    const boxes = [hold, stats, next];
+    const spaceBelow = (box) => Math.min(...boxes
+      .filter((other) => other.x === box.x && other.y > box.y)
+      .map((other) => other.y - box.y - box.h), 99);
+    const tops = [[board.x, board.y, BOARD_W], ...boxes.map(({ x, y }) => [x, y, PANEL_W])];
+    const bottoms = [hold, next].filter((box) => spaceBelow(box) > 20).map(({ x, y, h }) => [x, y + h + 2, PANEL_W]);
     this.snowCaps = stage.addChild(drawSnowCaps(tops));
     this.icicles = stage.addChild(drawIcicles(bottoms));
     this.fairyLights = stage.addChild(createFairyLights(tops));

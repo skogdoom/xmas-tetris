@@ -20,6 +20,7 @@ export class Scene extends Container {
     this.sceneWidth = width;
     this.sceneHeight = height;
     this.time = 0;
+    this.topColor = '#090d26'; // continues the sky above the picture on tall screens
     this.back = this.addChild(new Container());
   }
 

@@ -31,6 +31,10 @@ export class Scenery extends Container {
     this.#scene.setStep(step, instant);
   }
 
+  get topColor() {
+    return this.#scene?.topColor ?? '#090d26';
+  }
+
   update(ms) {
     this.#scene?.update(ms);
   }

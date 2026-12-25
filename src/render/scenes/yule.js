@@ -118,6 +118,7 @@ export class YuleScene extends Scene {
 
   constructor(width, height) {
     super(width, height);
+    this.topColor = '#0a0a22';
     this.addStars(22, 6);
 
     this.odin = this.fromStep(4, new Odin());

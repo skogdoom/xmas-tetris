@@ -96,6 +96,7 @@ export class TreeScene extends Scene {
 
   constructor(width, height) {
     super(width, height);
+    this.topColor = '#0b1033';
     this.addStars(24, 8);
     TREES.forEach((tree, t) => {
       const ring = this.fromStep(4, new Container());

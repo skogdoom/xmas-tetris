@@ -4,13 +4,17 @@ import { Game } from './core/game.js';
 import { LEVEL_COUNT } from './levels.js';
 import { Input } from './input.js';
 import { loadRecords, saveRecords } from './storage.js';
-import { View, WIDTH, HEIGHT } from './render/view.js';
+import { TouchControls } from './touch.js';
+import { buttonAt, isOnHold, layoutFor } from './render/layout.js';
+import { TouchPad } from './render/touchpad.js';
+import { View } from './render/view.js';
 
 const GOLD = 0xf2c13d;
 const RED = 0xff6a5c;
 const DIM = 0x8c9ac4;
 const TITLE_LEVEL = 4;
-const TITLE_PANEL = { width: 236, height: 116, alpha: 0.75, y: 92 };
+// After losing, a finger still busy with the last piece should not start a new game.
+const RESTART_GUARD_MS = 800;
 
 /** ?level=14 starts there, for testing. Returns null when absent or invalid. */
 function practiceLevel() {
@@ -18,29 +22,27 @@ function practiceLevel() {
   return Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT ? level : null;
 }
 
-/** Scale in whole device pixels, so every art pixel has exactly the same size. */
-function fitCanvas(canvas) {
-  const dpr = window.devicePixelRatio || 1;
-  const scale = Math.max(1, Math.floor(Math.min(innerWidth * dpr / WIDTH, innerHeight * dpr / HEIGHT)));
-  canvas.style.width = `${(WIDTH * scale) / dpr}px`;
-  canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
-}
+/** True when the main way to point is a finger. */
+const usesTouch = () => matchMedia('(pointer: coarse)').matches;
 
 async function main() {
   TextureSource.defaultOptions.scaleMode = 'nearest';
   const app = new Application();
   await app.init({
-    width: WIDTH, height: HEIGHT, background: 0x0d1330, antialias: false, roundPixels: true,
+    width: 480, height: 270, background: 0x05070f, antialias: false, roundPixels: true,
     preference: 'webgl',
   });
-  document.body.append(app.canvas);
-  fitCanvas(app.canvas);
-  addEventListener('resize', () => fitCanvas(app.canvas));
+  const { canvas } = app;
+  const frame = document.getElementById('game');
+  frame.append(canvas);
 
   const practice = practiceLevel();
   const records = loadRecords();
   const view = new View(app.stage);
+  const pad = app.stage.addChild(new TouchPad());
   const audio = new Audio(records.muted);
+  let layout;
+  let endedAt = 0;
   let game;
   let screen; // 'title' | 'playing' | 'paused' | 'ended'
 
@@ -51,10 +53,24 @@ async function main() {
 
   const show = (next) => {
     screen = next;
-    view.setOverlay(overlayFor(next), next === 'title' ? TITLE_PANEL : undefined);
+    view.setOverlay(overlayFor(next), { title: next === 'title' });
   };
 
   const overlayFor = (name) => {
+    const touch = layout.kind !== 'desktop';
+    if (name === 'title' && touch) {
+      return [
+        { text: 'Drag  move' },
+        { text: 'Tap  turn' },
+        { text: 'Flick down  drop' },
+        { text: 'Flick up  hold' },
+        { text: 'Or use the buttons', gap: 14 },
+        { text: 'Tap to start', color: GOLD, gap: 14 },
+        practice
+          ? { text: `Practice from level ${practice}`, color: DIM }
+          : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
+      ];
+    }
     if (name === 'title') {
       return [
         { text: 'Arrows  move and soft drop' },
@@ -68,7 +84,7 @@ async function main() {
       ];
     }
     if (name === 'paused') {
-      return [{ text: 'Paused', size: 2, gap: 16 }, { text: 'P to continue', color: GOLD }];
+      return [{ text: 'Paused', size: 2, gap: 16 }, { text: touch ? 'Tap to continue' : 'P to continue', color: GOLD }];
     }
     if (name === 'ended') {
       const won = game.phase === 'won';
@@ -78,13 +94,14 @@ async function main() {
           : [{ text: 'Game', size: 2, color: RED }, { text: 'over', size: 2, color: RED, gap: 16 }]),
         { text: `Level ${game.level}` },
         { text: `Score ${game.score}`, gap: 16 },
-        { text: 'Enter to restart', color: GOLD },
+        { text: touch ? 'Tap to restart' : 'Enter to restart', color: GOLD },
       ];
     }
     return [];
   };
 
   const endGame = () => {
+    endedAt = performance.now();
     if (!practice) {
       records.highScore = Math.max(records.highScore, game.score);
       records.highestLevel = Math.max(records.highestLevel, game.level);
@@ -100,7 +117,7 @@ async function main() {
     show(paused ? 'paused' : 'playing');
   };
 
-  const input = new Input(window, (action) => {
+  const act = (action) => {
     if (action === 'mute') {
       records.muted = audio.toggleMute();
       saveRecords(records);
@@ -122,13 +139,63 @@ async function main() {
       if (action === 'hold') game.hold();
       if (action === 'nextLevel' && practice) game.skipLevel();
     }
+  };
+  const input = new Input(window, act);
+
+  const touch = new TouchControls(canvas, {
+    input,
+    act,
+    isEnabled: () => layout.kind !== 'desktop', // a mouse click does nothing there
+    toArt: (e) => {
+      const box = canvas.getBoundingClientRect();
+      return { x: (e.clientX - box.left) / layout.scale, y: (e.clientY - box.top) / layout.scale };
+    },
+    buttonAt: (x, y) => buttonAt(layout, x, y),
+    isOnHold: (x, y) => isOnHold(layout, x, y),
+    isPlaying: () => screen === 'playing',
+    confirm: () => {
+      if (screen === 'ended' && performance.now() - endedAt < RESTART_GUARD_MS) return;
+      act(screen === 'paused' ? 'pause' : 'confirm');
+    },
+    onPressed: (names) => { pad.pressed = names; },
   });
 
-  addEventListener('blur', () => {
+  const interrupt = () => {
     input.reset();
+    touch.reset();
     if (screen === 'playing') setPaused(true);
+  };
+  addEventListener('blur', interrupt);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) interrupt();
+  });
+  // iPhones can stop the sound after a call or a lock. A touch brings it back.
+  addEventListener('touchend', () => {
+    if (screen === 'playing') audio.resume();
   });
 
+  const applyLayout = () => {
+    const style = getComputedStyle(frame);
+    const next = layoutFor({
+      cssWidth: parseFloat(style.width),
+      cssHeight: parseFloat(style.height),
+      dpr: devicePixelRatio || 1,
+      touch: usesTouch(),
+    });
+    const turned = layout && layout.kind !== next.kind;
+    layout = next;
+    app.renderer.resize(layout.width, layout.height);
+    canvas.style.width = `${layout.width * layout.scale}px`;
+    canvas.style.height = `${layout.height * layout.scale}px`;
+    view.setLayout(layout);
+    pad.setLayout(layout);
+    touch.reset();
+    if (turned) interrupt();
+    if (screen) show(screen);
+  };
+
+  applyLayout();
+  new ResizeObserver(() => applyLayout()).observe(frame);
   newGame();
   view.showTitle(practice ?? TITLE_LEVEL);
   show('title');
@@ -155,6 +222,7 @@ async function main() {
       muted: audio.muted,
       hidePieces: screen === 'title' || screen === 'paused',
     });
+    pad.update({ screen, muted: audio.muted });
   });
 }
 

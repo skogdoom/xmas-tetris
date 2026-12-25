@@ -1,4 +1,5 @@
-// Minimal static server for local play. Listens on this computer only.
+// Minimal static server for local play. Listens on this computer only,
+// unless HOST=0.0.0.0 is set to let a phone on the same network in.
 // Usage: node tools/serve.js [folder]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const project = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(project, process.argv[2] ?? '.') + sep;
 const port = Number(process.env.PORT) || 8080;
+const host = process.env.HOST || '127.0.0.1';
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -28,4 +30,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('Not found');
   }
-}).listen(port, '127.0.0.1', () => console.log(`X-tris: http://localhost:${port}`));
+}).listen(port, host, () => console.log(`X-tris: http://localhost:${port}`));

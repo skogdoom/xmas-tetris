@@ -25,6 +25,24 @@ Then open http://localhost:8080. Run the tests with `npm test`.
 | M | Sound on/off |
 | Enter | Start / play again |
 
+## On a phone
+
+Works upright and sideways. Use the buttons on the screen, or gestures anywhere else:
+
+| Gesture | Action |
+|---|---|
+| Drag sideways | Move |
+| Tap | Rotate clockwise |
+| Drag down slowly | Soft drop |
+| Flick down | Hard drop |
+| Flick up, or tap the hold panel | Hold |
+
+Turning the phone during play pauses the game.
+
+To try a local copy on a phone on the same Wi-Fi, run `HOST=0.0.0.0 npm start`
+(macOS and Linux) and open `http://<your computer's IP address>:8080` on the phone.
+Anyone on that network can then open it too, so stop the server when you are done.
+
 ## Testing a level
 
 Add `?level=14` to the address to start on that level. Such runs are marked
@@ -53,4 +71,6 @@ To take the site down, open Settings > Pages and choose "Unpublish site".
 - `src/render/scenes/` one animated scene per chapter of four levels
 - `src/levels.js` level names, lines per level and speed curve
 - `src/input.js` keyboard handling and key repeat
+- `src/touch.js` touch buttons and gestures
+- `src/render/layout.js` where everything goes on each kind of screen
 - `vendor/` a copy of Pixi 8.24.0
