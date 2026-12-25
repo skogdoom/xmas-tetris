@@ -1,0 +1,140 @@
+import { Application, TextureSource } from '../vendor/pixi.min.mjs';
+import { Game } from './core/game.js';
+import { LEVEL_COUNT } from './levels.js';
+import { Input } from './input.js';
+import { loadRecords, saveRecords } from './storage.js';
+import { View, WIDTH, HEIGHT } from './render/view.js';
+
+const GOLD = 0xf2c13d;
+const RED = 0xff6a5c;
+const DIM = 0x8c9ac4;
+
+/** ?level=14 starts there, for testing. Returns null when absent or invalid. */
+function practiceLevel() {
+  const level = Number(new URLSearchParams(location.search).get('level'));
+  return Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT ? level : null;
+}
+
+/** Scale in whole device pixels, so every art pixel has exactly the same size. */
+function fitCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const scale = Math.max(1, Math.floor(Math.min(innerWidth * dpr / WIDTH, innerHeight * dpr / HEIGHT)));
+  canvas.style.width = `${(WIDTH * scale) / dpr}px`;
+  canvas.style.height = `${(HEIGHT * scale) / dpr}px`;
+}
+
+async function main() {
+  TextureSource.defaultOptions.scaleMode = 'nearest';
+  const app = new Application();
+  await app.init({
+    width: WIDTH, height: HEIGHT, background: 0x0d1330, antialias: false, roundPixels: true,
+    preference: 'webgl',
+  });
+  document.body.append(app.canvas);
+  fitCanvas(app.canvas);
+  addEventListener('resize', () => fitCanvas(app.canvas));
+
+  const practice = practiceLevel();
+  const records = loadRecords();
+  const view = new View(app.stage);
+  let game;
+  let screen; // 'title' | 'playing' | 'paused' | 'ended'
+
+  const newGame = () => {
+    game = new Game({ startLevel: practice ?? 1 });
+    view.clearLevelUp();
+    if (practice) globalThis.xtris = { game };
+  };
+
+  const show = (next) => {
+    screen = next;
+    view.setOverlay(overlayFor(next), next === 'title' ? 300 : undefined);
+  };
+
+  const overlayFor = (name) => {
+    if (name === 'title') {
+      return [
+        { text: 'X-tris', size: 4, color: RED, gap: 24 },
+        { text: 'Arrows  move and soft drop' },
+        { text: 'Up/X  turn right    Z  turn left' },
+        { text: 'Space  drop    C  hold    P  pause', gap: 24 },
+        { text: 'Press Enter to start', color: GOLD, gap: 24 },
+        { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
+      ];
+    }
+    if (name === 'paused') {
+      return [{ text: 'Paused', size: 2, gap: 16 }, { text: 'P to continue', color: GOLD }];
+    }
+    if (name === 'ended') {
+      const won = game.phase === 'won';
+      return [
+        ...(won
+          ? [{ text: 'Merry', size: 2, color: GOLD }, { text: 'X-tris!', size: 2, color: GOLD, gap: 16 }]
+          : [{ text: 'Game', size: 2, color: RED }, { text: 'over', size: 2, color: RED, gap: 16 }]),
+        { text: `Level ${game.level}` },
+        { text: `Score ${game.score}`, gap: 16 },
+        { text: 'Enter to restart', color: GOLD },
+      ];
+    }
+    return [];
+  };
+
+  const endGame = () => {
+    if (!practice) {
+      records.highScore = Math.max(records.highScore, game.score);
+      records.highestLevel = Math.max(records.highestLevel, game.level);
+      saveRecords(records);
+    }
+    show('ended');
+  };
+
+  const input = new Input(window, (action) => {
+    if (action === 'confirm' && (screen === 'title' || screen === 'ended')) {
+      if (screen === 'ended') newGame();
+      show('playing');
+    } else if (action === 'pause' && (screen === 'playing' || screen === 'paused')) {
+      show(screen === 'playing' ? 'paused' : 'playing');
+    } else if (screen === 'playing') {
+      if (action === 'left') game.move(-1);
+      if (action === 'right') game.move(1);
+      if (action === 'rotateRight') game.rotate(1);
+      if (action === 'rotateLeft') game.rotate(-1);
+      if (action === 'hardDrop') game.hardDrop();
+      if (action === 'hold') game.hold();
+    }
+  });
+
+  addEventListener('blur', () => {
+    input.reset();
+    if (screen === 'playing') show('paused');
+  });
+
+  newGame();
+  show('title');
+
+  app.ticker.add(({ deltaMS }) => {
+    if (screen === 'playing') {
+      input.update(deltaMS, (dir) => game.move(dir));
+      game.softDrop = input.isHeld('down');
+      game.update(deltaMS);
+      for (const event of game.drainEvents()) {
+        if (event.type === 'levelUp') view.showLevelUp(event.level);
+        if (event.type === 'over' || event.type === 'won') endGame();
+      }
+    }
+    view.update(game, {
+      ms: screen === 'playing' ? deltaMS : 0,
+      highScore: records.highScore,
+      practice: practice !== null,
+      hidePieces: screen === 'title' || screen === 'paused',
+    });
+  });
+}
+
+main().catch((error) => {
+  console.error(error);
+  const message = document.createElement('p');
+  message.id = 'error';
+  message.textContent = 'X-tris could not start. It needs a browser with WebGL.';
+  document.body.replaceChildren(message);
+});
