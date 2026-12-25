@@ -1,9 +1,14 @@
 import { Container } from '../../vendor/pixi.min.mjs';
-import { LEVELS_PER_CHAPTER, chapterOf } from '../levels.js';
+import { chapterOf } from '../levels.js';
 import { ForestScene } from './scenes/forest.js';
+import { HolyNightScene } from './scenes/holynight.js';
+import { TreeScene } from './scenes/tree.js';
+import { VillageScene } from './scenes/village.js';
+import { WorkshopScene } from './scenes/workshop.js';
+import { YuleScene } from './scenes/yule.js';
 
-// One scene per chapter. Until all six exist, later levels keep the last one.
-const SCENES = [ForestScene];
+// One scene per chapter.
+const SCENES = [ForestScene, YuleScene, VillageScene, TreeScene, WorkshopScene, HolyNightScene];
 
 /** Shows the scene that belongs to a level. */
 export class Scenery extends Container {
@@ -16,13 +21,9 @@ export class Scenery extends Container {
   }
 
   setLevel(level, instant = false) {
-    let { chapter, step } = chapterOf(level);
-    if (chapter >= SCENES.length) {
-      chapter = SCENES.length - 1;
-      step = LEVELS_PER_CHAPTER;
-    }
+    const { chapter, step } = chapterOf(level);
     if (chapter !== this.#chapter) {
-      this.#scene?.destroy({ children: true });
+      this.#scene?.dispose();
       this.#scene = this.addChild(new SCENES[chapter](...this.size));
       this.#chapter = chapter;
       instant = true;

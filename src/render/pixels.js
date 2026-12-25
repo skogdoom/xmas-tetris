@@ -85,3 +85,33 @@ export function glowTexture(radius, rings = 5) {
   }
   return Texture.from(canvas);
 }
+
+const OUTLINE = '#2b1226';
+
+/**
+ * Draws rounded limbs that melt into one outlined body, for animals and the like.
+ * limbs: [x1, y1, r1, x2, y2, r2, [light, base, dark]]
+ */
+export function paintLimbs(c, limbs, outline = OUTLINE) {
+  const each = (grow, plot) => {
+    for (const [x1, y1, r1, x2, y2, r2, colors] of limbs) {
+      const big = Math.max(r1, r2) + grow + 1;
+      const length2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+      for (let y = Math.floor(Math.min(y1, y2) - big); y <= Math.max(y1, y2) + big; y++) {
+        for (let x = Math.floor(Math.min(x1, x2) - big); x <= Math.max(x1, x2) + big; x++) {
+          const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length2));
+          const dx = x - (x1 + (x2 - x1) * t);
+          const dy = y - (y1 + (y2 - y1) * t);
+          const r = r1 + (r2 - r1) * t;
+          if (Math.hypot(dx, dy) <= r + grow) plot(x, y, (dx * 0.5 + dy) / (r + 0.5), colors);
+        }
+      }
+    }
+  };
+  if (outline) each(1, (x, y) => c.set(x, y, outline));
+  each(0.2, (x, y, shade, [light, base, dark]) => {
+    c.set(x, y, shade < -0.45 ? light : shade > 0.45 ? dark : base);
+  });
+}
+
+export const mirrored = (rows) => rows.map((row) => [...row].reverse().join(''));

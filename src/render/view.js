@@ -29,6 +29,7 @@ export class View {
   #textures = createBlockTextures();
   #cells = [];
   #levelUpTimer = 0;
+  #lightTime = 0;
 
   constructor(root) {
     this.scenery = root.addChild(new Scenery(WIDTH, HEIGHT));
@@ -81,8 +82,10 @@ export class View {
     [`Level ${level}`, ...LEVEL_NAMES[level - 1]].forEach((text, i) => this.toastLines[i].setText(text));
     this.#levelUpTimer = LEVEL_UP_MS;
     // The frame gathers ice on level 2 and snow from level 3.
-    this.icicles.visible = level >= 2;
-    this.snowCaps.visible = level >= 3;
+    const indoors = level >= 17 && level <= 20; // the workshop
+    this.icicles.visible = level >= 2 && !indoors;
+    this.snowCaps.visible = level >= 3 && !indoors;
+    this.fairyLights.visible = level >= 14;
   }
 
   /** The title shows the scene of the given level behind the logo. */
@@ -126,6 +129,10 @@ export class View {
     this.#levelUpTimer = Math.max(0, this.#levelUpTimer - ms);
     this.toast.visible = this.#levelUpTimer > 0;
     this.scenery.update(ms);
+    this.#lightTime += ms;
+    for (const bulb of this.fairyLights.children) {
+      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / 500)) % 4 === 0 ? 0.3 : 1;
+    }
   }
 
   #drawBoard(game, hidePieces) {
@@ -195,6 +202,7 @@ export class View {
     const bottoms = [[LEFT_X, BOARD_Y + 48, PANEL_W], [RIGHT_X, BOARD_Y + 116, PANEL_W]];
     this.snowCaps = stage.addChild(drawSnowCaps(tops));
     this.icicles = stage.addChild(drawIcicles(bottoms));
+    this.fairyLights = stage.addChild(createFairyLights(tops));
   }
 }
 
@@ -229,4 +237,19 @@ function drawIcicles(edges) {
     }
   }
   return g;
+}
+
+/** Coloured bulbs set along the top edge of each frame. */
+function createFairyLights(edges) {
+  const lights = new Container();
+  for (const [x, y, w] of edges) {
+    for (let i = 0; i * 8 + 4 < w; i++) {
+      const bulb = lights.addChild(new Sprite(Texture.WHITE));
+      bulb.setSize(3, 2);
+      bulb.tint = [0xff6a5c, 0xffd35a, 0x7fe08a, 0x8fc7ff][i % 4];
+      bulb.group = i % 4;
+      bulb.position.set(x + 3 + i * 8, y - 2);
+    }
+  }
+  return lights;
 }
