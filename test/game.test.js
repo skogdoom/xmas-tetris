@@ -5,7 +5,8 @@ import { PIECE_TYPES, SHAPES, kicks } from '../src/core/pieces.js';
 import {
   Game, COLS, ROWS, HIDDEN_ROWS, LOCK_DELAY_MS, MAX_LOCK_RESETS, CLEAR_MS,
 } from '../src/core/game.js';
-import { LEVEL_COUNT, gravityMs } from '../src/levels.js';
+import { FINALE_SIGNS } from '../src/finale.js';
+import { LAST_LEVEL_LINES, LEVEL_COUNT, gravityMs } from '../src/levels.js';
 
 /** Fills the bottom rows except one column, and places a vertical I above the gap. */
 function readyToClear(game, rows, gap = 0) {
@@ -15,8 +16,8 @@ function readyToClear(game, rows, gap = 0) {
   game.piece = { type: 'I', rotation: 1, x: gap - 2, y: HIDDEN_ROWS };
 }
 
-function clearLines(game, rows) {
-  readyToClear(game, rows);
+function clearLines(game, rows, gap) {
+  readyToClear(game, rows, gap);
   game.hardDrop();
   assert.equal(game.phase, 'clearing');
   game.update(CLEAR_MS);
@@ -144,11 +145,15 @@ test('levels rise every five lines and extra lines carry over', () => {
   assert.equal(game.linesLeftInLevel, 2);
 });
 
-test('five lines on the last level win the game', () => {
+test('ten lines on the last level win the game', () => {
   const game = new Game({ startLevel: LEVEL_COUNT });
-  clearLines(game, 4);
-  assert.equal(game.phase, 'falling');
-  clearLines(game, 1);
+  for (const [rows, left] of [[4, 6], [4, 2], [1, 1]]) {
+    clearLines(game, rows);
+    assert.equal(game.phase, 'falling');
+    assert.equal(game.level, LEVEL_COUNT);
+    assert.equal(game.linesLeftInLevel, left);
+  }
+  clearLines(game, 1, 1); // another column, as the last piece still stands in the first
   assert.equal(game.phase, 'won');
   assert.equal(game.level, LEVEL_COUNT);
 });
@@ -157,18 +162,18 @@ test('skipping a level lands at the start of the next one', () => {
   const game = new Game({ startLevel: LEVEL_COUNT - 1 });
   game.skipLevel();
   assert.equal(game.level, LEVEL_COUNT);
-  assert.equal(game.linesLeftInLevel, 5);
+  assert.equal(game.linesLeftInLevel, LAST_LEVEL_LINES);
 });
 
 test('the last level counts up to the finale, one step a line', () => {
   const game = new Game({ startLevel: LEVEL_COUNT });
   const steps = [game.finaleStep];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < LAST_LEVEL_LINES; i++) {
     assert.equal(game.phase, 'falling');
     game.skipLevel();
     steps.push(game.finaleStep);
   }
-  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.equal(game.phase, 'won');
   assert.equal(game.level, LEVEL_COUNT);
   assert.equal(new Game({ startLevel: LEVEL_COUNT - 1 }).finaleStep, 0);
@@ -217,4 +222,9 @@ test('random play never breaks the board', () => {
       }
     }
   }
+});
+
+test('every line before the finale has a sign that fits', () => {
+  assert.equal(FINALE_SIGNS.length, LAST_LEVEL_LINES - 1);
+  for (const line of FINALE_SIGNS.flat()) assert.ok(line.length <= 9, line);
 });

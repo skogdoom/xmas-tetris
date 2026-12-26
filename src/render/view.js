@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { FINALE, FINALE_SIGNS, progress } from '../finale.js';
 import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
-import { LEVEL_COUNT, LEVEL_NAMES, LINES_PER_LEVEL } from '../levels.js';
+import { LAST_LEVEL_LINES, LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
 import { Particles } from './effects.js';
 import { Finale } from './finale.js';
@@ -202,7 +202,7 @@ export class View {
     this.#updateFinale(ms);
     this.#lightTime += ms;
     for (const bulb of this.fairyLights.children) {
-      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / (500 - this.#finaleStep * 80))) % 4 === 0 ? 0.3 : 1;
+      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / (500 - this.#finaleStep * 38))) % 4 === 0 ? 0.3 : 1;
     }
   }
 
@@ -212,10 +212,10 @@ export class View {
     this.scenery.setFinaleStep(step);
     if (step === 0) return;
     const { board } = this.layout;
-    this.puffs.sparkle(board.x, board.y + BOARD_H * (1 - step / LINES_PER_LEVEL), 1, 14);
-    this.puffs.sparkle(board.x + BOARD_W, board.y + BOARD_H * (1 - step / LINES_PER_LEVEL), 1, 14);
+    this.puffs.sparkle(board.x, board.y + BOARD_H * (1 - step / LAST_LEVEL_LINES), 1, 14);
+    this.puffs.sparkle(board.x + BOARD_W, board.y + BOARD_H * (1 - step / LAST_LEVEL_LINES), 1, 14);
     // Lines left over from the level before should not hide the new level's own sign.
-    if (step < LINES_PER_LEVEL && this.#levelUpTimer < LEVEL_UP_MS - 100) {
+    if (step < LAST_LEVEL_LINES && this.#levelUpTimer < LEVEL_UP_MS - 100) {
       this.#sign = FINALE_SIGNS[step - 1];
       this.#levelUpTimer = LEVEL_UP_MS;
       this.#dressForLevel();
@@ -223,18 +223,19 @@ export class View {
   }
 
   #updateFinale(ms) {
-    // Golden light climbs the frame of the board, a fifth for each line.
+    // Golden light climbs the frame of the board, a tenth for each line.
     const { board, width } = this.layout;
     this.goldFrame.clear();
     if (this.#finaleStep > 0) {
-      const h = Math.round(((BOARD_H + 4) * this.#finaleStep) / LINES_PER_LEVEL);
+      const h = Math.round(((BOARD_H + 4) * this.#finaleStep) / LAST_LEVEL_LINES);
       const y = board.y + BOARD_H + 2 - h;
       this.goldFrame.rect(board.x - 2, y, 2, h).rect(board.x + BOARD_W, y, 2, h)
         .rect(board.x - 2, board.y + BOARD_H, BOARD_W + 4, 2).fill(0xffd35a);
-      this.goldFrame.alpha = 0.75 + 0.25 * Math.sin(this.#lightTime / (260 - this.#finaleStep * 35));
+      this.goldFrame.alpha = 0.75 + 0.25 * Math.sin(this.#lightTime / (260 - this.#finaleStep * 17));
     }
-    // The first fireworks go up when one line is left.
-    if (this.#finaleStep === LINES_PER_LEVEL - 1 && Math.random() < ms / 1600) {
+    // The first rockets go up when two lines are left, and more for the very last one.
+    const left = LAST_LEVEL_LINES - this.#finaleStep;
+    if ((left === 1 || left === 2) && Math.random() < ms / (left * 800)) {
       const x = Math.random() < 0.4 ? 15 + Math.random() * 85 : 320 + Math.random() * 145;
       this.fireworks.rocket(x, 222, 25 + Math.random() * 80);
     }

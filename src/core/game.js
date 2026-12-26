@@ -1,6 +1,6 @@
 import { Bag } from './bag.js';
 import { SHAPES, kicks } from './pieces.js';
-import { LEVEL_COUNT, LINES_PER_LEVEL, gravityMs } from '../levels.js';
+import { LAST_LEVEL_LINES, LEVEL_COUNT, LINES_PER_LEVEL, gravityMs, linesToFinish } from '../levels.js';
 
 export const COLS = 10;
 export const VISIBLE_ROWS = 20;
@@ -41,12 +41,12 @@ export class Game {
   }
 
   get linesLeftInLevel() {
-    return Math.max(0, this.level * LINES_PER_LEVEL - this.lines);
+    return Math.max(0, linesToFinish(this.level) - this.lines);
   }
 
-  /** Lines removed on the last level, from 0 to LINES_PER_LEVEL. Always 0 before it. */
+  /** Lines removed on the last level, from 0 to LAST_LEVEL_LINES. Always 0 before it. */
   get finaleStep() {
-    return this.level === LEVEL_COUNT ? LINES_PER_LEVEL - this.linesLeftInLevel : 0;
+    return this.level === LEVEL_COUNT ? LAST_LEVEL_LINES - this.linesLeftInLevel : 0;
   }
 
   get nextPieces() {
@@ -224,11 +224,11 @@ export class Game {
     this.score += LINE_SCORES[count] * this.level;
     this.lines += count;
 
-    if (this.lines >= LEVEL_COUNT * LINES_PER_LEVEL) {
+    if (this.lines >= linesToFinish(LEVEL_COUNT)) {
       this.#win();
       return;
     }
-    const level = Math.floor(this.lines / LINES_PER_LEVEL) + 1;
+    const level = Math.min(LEVEL_COUNT, Math.floor(this.lines / LINES_PER_LEVEL) + 1);
     if (level > this.level) {
       this.level = level;
       this.events.push({ type: 'levelUp', level });

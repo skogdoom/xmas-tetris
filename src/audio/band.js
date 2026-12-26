@@ -30,6 +30,7 @@ export class Band {
       const length = beats * beat;
       if (parts.has('lead')) this[lead](t, note + 12, length, 0.2);
       if (parts.has('echo')) this.box(t, note + 24, length, 0.05);
+      if (parts.has('flute')) this.flute(t, note, length, 0.09);
       if (parts.has('choir')) this.choir(t, note, length, 0.07);
     }
 
@@ -59,6 +60,9 @@ export class Band {
           else this.drum(at(i), i ? 0.22 : 0.32);
         }
       }
+    }
+    if (parts.has('roll')) { // drums hurrying into the next bar
+      for (let i = 0; i < 6; i++) this.drum(at(song.beatsPerBar - 1.5 + i / 4), 0.06 + i * 0.025);
     }
     if (parts.has('sleigh')) {
       const every = compound ? 1.5 : 1;

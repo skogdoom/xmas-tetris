@@ -1,7 +1,7 @@
 import { arrangementFor } from './arrangements.js';
 import { Band } from './band.js';
 import { FINALE } from '../finale.js';
-import { LEVEL_COUNT, LINES_PER_LEVEL } from '../levels.js';
+import { LAST_LEVEL_LINES, LEVEL_COUNT } from '../levels.js';
 import { SONGS } from './songs.js';
 
 const LOOK_AHEAD_S = 0.25;
@@ -76,8 +76,8 @@ export class Audio {
     const hush = FINALE.burst / 1000;
     this.stopMusic();
     this.musicGain.gain.setValueAtTime(0.75, now + hush);
-    this.#playing = `${LEVEL_COUNT}:${LINES_PER_LEVEL}`;
-    this.#arrangement = arrangementFor(LEVEL_COUNT, LINES_PER_LEVEL);
+    this.#playing = `${LEVEL_COUNT}:${LAST_LEVEL_LINES}`;
+    this.#arrangement = arrangementFor(LEVEL_COUNT, LAST_LEVEL_LINES);
     this.#bar = 0;
     this.#nextBarAt = now + hush;
 

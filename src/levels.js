@@ -1,8 +1,13 @@
 export const LEVEL_COUNT = 24;
 export const LINES_PER_LEVEL = 5;
+export const LAST_LEVEL_LINES = 10; // the last level is longer, to build up to the finale
 
 const SLOWEST_MS = 1000;
 const FASTEST_MS = 150;
+
+/** Lines removed since the start of the game when a level is finished. */
+export const linesToFinish = (level) =>
+  level * LINES_PER_LEVEL + (level === LEVEL_COUNT ? LAST_LEVEL_LINES - LINES_PER_LEVEL : 0);
 
 /** Milliseconds per row. Every level is faster than the last by the same ratio. */
 export function gravityMs(level) {

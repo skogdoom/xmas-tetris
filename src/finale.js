@@ -12,9 +12,14 @@ export const FINALE = {
 
 /** Shown for each line removed on the last level, at most 9 characters a line. */
 export const FINALE_SIGNS = [
-  ['4 to go', 'The star', 'awakens'],
-  ['3 to go', 'Falling', 'stars'],
-  ['2 to go', 'Santas', 'gather'],
+  ['9 to go', 'The star', 'awakens'],
+  ['8 to go', 'Falling', 'stars'],
+  ['7 to go', 'Lucia', 'singers'],
+  ['6 to go', 'Santas', 'gather'],
+  ['5 to go', 'Odin and', 'Santa'],
+  ['4 to go', 'Even more', 'Santas'],
+  ['3 to go', 'A golden', 'dawn'],
+  ['2 to go', 'First', 'rockets'],
   ['1 to go', 'One more', 'line!'],
 ];
 

@@ -10,14 +10,19 @@ const CHAPTERS = [
   { song: 'silent', bpm: 84, lead: 'bell', wind: 0, add: [['lead', 'pad'], ['bass'], ['choir', 'echo'], []] },
 ];
 
-// The last level adds a part for each line removed. The last entry is for the finale itself.
+// The last level grows with each line removed, by a part or just in speed. The last entry is for the finale itself.
 const LAST = { song: 'joy', lead: 'bell', wind: 0 };
 const LAST_STEPS = [
-  { bpm: 126, add: ['lead', 'bass', 'pad'] },
-  { bpm: 128, add: ['pluck', 'sleigh'] },
-  { bpm: 131, add: ['choir'] },
-  { bpm: 135, add: ['drum'] },
-  { bpm: 142, add: ['echo'] },
+  { bpm: 118, add: ['lead', 'bass', 'pad'] },
+  { bpm: 120, add: ['pluck'] },
+  { bpm: 122, add: ['sleigh'] },
+  { bpm: 124, add: ['choir'] },
+  { bpm: 127, add: ['drum'] },
+  { bpm: 130, add: ['echo'] },
+  { bpm: 133, add: ['flute'] },
+  { bpm: 136, add: [] },
+  { bpm: 140, add: ['roll'] },
+  { bpm: 146, add: [] },
   { bpm: 126, add: ['tower'] },
 ];
 

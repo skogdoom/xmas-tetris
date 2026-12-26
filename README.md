@@ -52,7 +52,7 @@ Anyone on that network can then open it too, so stop the server when you are don
 
 Add `?level=14` to the address to start on that level. Such runs are marked
 PRACTICE and never saved, and N skips to the next level. On level 24 N counts as one
-removed line instead, so `?level=24` and five presses show the finale. The running game is then available as `xtris.game`
+removed line instead, so `?level=24` and ten presses show the finale. The running game is then available as `xtris.game`
 in the browser console.
 
 ## Publish on GitHub Pages

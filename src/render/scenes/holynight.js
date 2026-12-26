@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { FINALE, progress } from '../../finale.js';
-import { LINES_PER_LEVEL } from '../../levels.js';
+import { LAST_LEVEL_LINES } from '../../levels.js';
 import { Particles } from '../effects.js';
 import { LuciaFigure, MiniSanta, cached } from '../figures.js';
 import { SNOW_GROUND, paintGround, paintSky, paintSpruce, paintSpruceRow } from '../nature.js';
@@ -275,6 +275,14 @@ export class HolyNightScene extends Scene {
       const faller = this.chutes.addChild(new ParachuteSanta(i));
       return Object.assign(faller, { homeX: x, fallen: (i * 97) % 300, speed: 9 + (i % 3) * 3 });
     });
+    // More of Lucia's procession, who walk in behind the crowd.
+    const choir = this.fromStep(4, new Container());
+    this.singers = [10, 30, 82, 100, 360, 376, 428, 446].map((x, i) => {
+      const singer = choir.addChild(new LuciaFigure(i % 4 === 3 ? 'starboy' : 'maid', i % 3));
+      singer.position.set(x, 253);
+      singer.visible = false;
+      return Object.assign(singer, { homeX: x, side: x < 240 ? -1 : 1, run: 0 });
+    });
     this.crowd = this.fromStep(4, new Container());
     this.santas = [120, 142, 164, 362, 384, 428, 450, 470].map((x, i) =>
       this.crowd.addChild(new MiniSanta({
@@ -294,10 +302,10 @@ export class HolyNightScene extends Scene {
     this.addSnow(60);
   }
 
-  /** Lines removed on the last level: 0 to 4 build up, 5 starts the finale. */
+  /** Lines removed on the last level. Each adds something, and the last one starts the finale. */
   setFinaleStep(step) {
     this.#finaleStep = step;
-    if (step === LINES_PER_LEVEL && !this.tree) this.#plantTree();
+    if (step === LAST_LEVEL_LINES && !this.tree) this.#plantTree();
   }
 
   #plantTree() {
@@ -405,28 +413,36 @@ export class HolyNightScene extends Scene {
   /** What each line on the last level adds. */
   #buildUp(ms) {
     const step = this.#finaleStep;
+    const share = step / LAST_LEVEL_LINES;
     const ease = (now, goal) => now + (goal - now) * Math.min(1, ms / 900);
-    this.dawn.alpha = ease(this.dawn.alpha, [0, 0.12, 0.24, 0.38, 0.55, 0.5][step]);
-    const size = ease(this.starRays.scale.x, 0.6 + step * 0.28);
+    this.dawn.alpha = ease(this.dawn.alpha, step === LAST_LEVEL_LINES ? 0.5 : step >= 7 ? 0.2 + (step - 5) * 0.09 : share * 0.25);
+    const size = ease(this.starRays.scale.x, 0.6 + share * 1.4);
     this.starRays.scale.set(size);
     this.starRays.alpha = ease(this.starRays.alpha, step > 0 ? 0.9 : 0);
     this.starRays.rotation = Math.floor(this.time / 700) % 2 ? Math.PI / 8 : 0;
-    this.starGlow.scale.set(ease(this.starGlow.scale.x, 1 + step * 0.22));
+    this.starGlow.scale.set(ease(this.starGlow.scale.x, 1 + share * 1.1));
 
     this.#nextMeteor -= ms;
     if (step >= 2 && this.#nextMeteor <= 0) {
-      this.#nextMeteor = (3200 / step) * (0.5 + Math.random());
+      this.#nextMeteor = (3600 / (1 + share * 4)) * (0.5 + Math.random());
       this.meteors.meteor(60 + Math.random() * 440, Math.random() * 90);
     }
     this.meteors.update(ms);
 
-    if (step < 3) return;
-    for (const santa of this.latecomers) {
-      santa.visible = true;
+    this.singers.forEach((singer, i) => {
+      singer.visible = step >= 3;
+      if (!singer.visible) return;
+      singer.run = Math.min(1, singer.run + ms / 3000);
+      singer.x = Math.round(singer.homeX + singer.side * 130 * (1 - singer.run));
+      singer.step(this.time, i * 0.5);
+    });
+    this.latecomers.forEach((santa, i) => {
+      santa.visible = step >= (i % 2 ? 6 : 4);
+      if (!santa.visible) return;
       santa.run = Math.min(1, santa.run + ms / 1800);
       santa.place(santa.homeX + santa.side * 130 * (1 - santa.run), santa.homeY);
       santa.update(ms);
-    }
+    });
   }
 
   paint(c, step) {
@@ -447,7 +463,7 @@ export class HolyNightScene extends Scene {
   }
 
   animate(ms, step) {
-    this.bell.rotation = Math.sin(this.time / (420 - this.#finaleStep * 25)) * (0.55 + this.#finaleStep * 0.1);
+    this.bell.rotation = Math.sin(this.time / (420 - this.#finaleStep * 12)) * (0.55 + this.#finaleStep * 0.05);
     if (step >= 2) {
       this.starGlow.alpha = 0.65 + 0.15 * Math.sin(this.time / 500);
       this.halo.alpha = 0.5 + 0.08 * Math.sin(this.time / 350);
@@ -484,7 +500,7 @@ export class HolyNightScene extends Scene {
     const x = Math.round(this.#flight % lap) - 60;
     const santasTurn = Math.floor(this.#flight / lap) % 2 === 0;
     const y = Math.round(112 - Math.sin(((x + 60) / lap) * Math.PI) * 50);
-    const together = this.#finaleStep === LINES_PER_LEVEL;
+    const together = this.#finaleStep >= 5;
     this.sleigh.visible = santasTurn || together;
     this.odin.visible = !santasTurn || together;
     const rider = santasTurn ? this.sleigh : this.odin;
