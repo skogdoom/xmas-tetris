@@ -61,6 +61,21 @@ export class Band {
         }
       }
     }
+    if (parts.has('tick')) for (let i = 0; i < song.beatsPerBar; i++) this.tick(at(i), i % 2 ? 1500 : 2100, 0.05);
+    if (parts.has('disco')) {
+      for (let i = 0; i < song.beatsPerBar; i++) {
+        this.drum(at(i), 0.34);
+        if (i % 2) this.clap(at(i), 0.1);
+      }
+    }
+    if (parts.has('hats')) for (let i = 0.5; i < song.beatsPerBar; i++) this.#noise(at(i), 0.05, 0.06, 'highpass', 8000, 0.8);
+    if (parts.has('octaves')) {
+      for (let i = 0; i < song.beatsPerBar * 2; i++) this.bass(at(i / 2), chord[0] - 12 + (i % 2) * 12, beat * 0.32, 0.12);
+    }
+    if (parts.has('strings')) { // a high run up at the end of every bar
+      this.pad(time, chord[0] + 36, barLength, 0.022);
+      [0, 1, 2, 0].forEach((n, i) => this.pluck(at(song.beatsPerBar - 1 + i / 4), chord[n] + (i === 3 ? 48 : 36), 0.05));
+    }
     if (parts.has('roll')) { // drums hurrying into the next bar
       for (let i = 0; i < 6; i++) this.drum(at(song.beatsPerBar - 1.5 + i / 4), 0.06 + i * 0.025);
     }
@@ -91,6 +106,33 @@ export class Band {
     for (const [ratio, level, decay] of [[0.5, 0.5, 5], [1, 0.6, 3.6], [1.19, 0.3, 2.8], [1.5, 0.22, 2], [2, 0.35, 2.2], [2.74, 0.16, 1.1], [4.1, 0.08, 0.5]]) {
       this.#tone(t, 'sine', f * ratio, volume * level, 0.004, decay, 0.8);
     }
+  }
+
+  tick(t, f, volume) {
+    this.#noise(t, 0.012, volume, 'bandpass', f, 6);
+    this.#tone(t, 'sine', f, volume * 0.5, 0.001, 0.04, 0.3);
+  }
+
+  clap(t, volume) {
+    for (const late of [0, 0.011, 0.024]) this.#noise(t + late, 0.05, volume, 'bandpass', 1500, 1.2);
+  }
+
+  /** A ship in the harbour. */
+  horn(t, note, length, volume) {
+    const gain = this.#envelope(t, volume, 0.12, length, 0.15, 1);
+    const filter = this.ctx.createBiquadFilter();
+    filter.frequency.value = 520;
+    filter.connect(gain);
+    for (const interval of [0, 0.08, 7]) this.#osc('sawtooth', frequency(note + interval), t, t + length + 0.3).connect(filter);
+  }
+
+  /** A cork leaving a bottle, and the fizz after it. */
+  cork(t, volume) {
+    const osc = this.#osc('sine', 300, t, t + 0.2);
+    osc.frequency.setValueAtTime(300, t);
+    osc.frequency.exponentialRampToValueAtTime(1100, t + 0.05);
+    osc.connect(this.#decay(t, volume, 0.002, 0.08, 0.5));
+    this.#noise(t + 0.04, 1.2, volume * 0.2, 'highpass', 5000, 0.6);
   }
 
   /** A distant firework: a soft thud, then crackling. */

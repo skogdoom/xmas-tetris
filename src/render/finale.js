@@ -1,8 +1,10 @@
 import { Container, Sprite, Texture } from 'pixi.js';
-import { FINALE, progress } from '../finale.js';
+import { finaleOf, newYear, progress } from '../finale.js';
+import { LEVEL_COUNT } from '../levels.js';
 import { HIDDEN_ROWS } from '../core/game.js';
 import { BLOCK } from './blocks.js';
 import { cached } from './figures.js';
+import { PICTURES, numberPicture } from './firepictures.js';
 import { GLYPH_WIDTH, PixelText } from './font.js';
 import { HALO, paintHalo, paintLogo } from './logo.js';
 import { glowTexture } from './pixels.js';
@@ -12,6 +14,7 @@ const LETTER_GAP_MS = 110;
 const DROP_MS = 650;
 const GOLD = 0xffd35a;
 const VOLLEY_MS = 9000;
+const PICTURE_MS = 3600;
 
 /** Falls, then bounces twice. 0 is the start and 1 the resting place. */
 function bounce(t) {
@@ -23,11 +26,12 @@ function bounce(t) {
 /**
  * What happens in front of the scenery when the game is won: the last blocks fly up and
  * become the star, the greeting drops in, and fireworks go on until the next game.
- * The tree and the dancers belong to the scene.
+ * The tree and the dancers belong to the scene. show: what finaleOf says about this finale.
  */
 export class Finale {
   time = 0;
   running = false;
+  show = finaleOf(LEVEL_COUNT);
   shade = new Container(); // goes behind the board
   front = new Container(); // goes in front of everything
   #sparks = [];
@@ -36,6 +40,8 @@ export class Finale {
   #nextRocket = 0;
   #nextVolley = 0;
   #lines = [];
+  #nextPicture = 0;
+  #pictures = [];
 
   constructor(fireworks) {
     this.fireworks = fireworks;
@@ -47,10 +53,19 @@ export class Finale {
     this.gathered.tint = GOLD;
     this.halos = this.front.addChild(new Container()); // behind every letter, not only their own
     this.greeting = this.front.addChild(new Container());
+    this.count = this.front.addChild(new Sprite()); // the last ten seconds of the year
+    this.count.anchor.set(0.5);
     this.prompt = this.front.addChild(new Container());
     this.flash = this.front.addChild(new Sprite(Texture.WHITE));
     this.flash.tint = 0xfff0c0;
     this.stop();
+  }
+
+  /** Chooses the finale. Its greeting is made ready at once, so that nothing is painted when it starts. */
+  setShow(show) {
+    if (show.look === this.show.look) return;
+    this.show = show;
+    if (this.layout) this.setLayout(this.layout);
   }
 
   start(board) {
@@ -68,9 +83,11 @@ export class Finale {
       const from = 150 + (y / 20) * 750 + Math.random() * 150;
       this.#sparks.push({ sprite, column: x, row: y, from, curve: (Math.random() - 0.5) * 120 });
     }
-    for (let i = 0; i < 7; i++) this.#queue.push(FINALE.burst + i * 140);
-    this.#nextRocket = FINALE.burst + 1500;
-    this.#nextVolley = FINALE.letters + 1600;
+    for (let i = 0; i < 7 * this.show.rockets; i++) this.#queue.push(this.show.times.burst - this.show.early + i * 140 / this.show.rockets);
+    this.#nextRocket = this.show.times.burst + 1500 / this.show.rockets;
+    this.#nextVolley = this.show.times.letters + 1600;
+    this.#nextPicture = this.show.times.year ?? Infinity;
+    this.#pictures = this.show.times.year ? [numberPicture(newYear()), ...Object.values(PICTURES)] : [];
   }
 
   stop() {
@@ -88,7 +105,8 @@ export class Finale {
 
   setLayout(layout) {
     this.layout = layout;
-    const { width, height, finale } = layout;
+    const { width, height } = layout;
+    const finale = layout[this.show.greeting];
     this.dark.setSize(width, height);
     this.flash.setSize(width, height);
     for (const { sprite, halo } of this.#letters) {
@@ -101,13 +119,13 @@ export class Finale {
       const left = Math.round((width - line.length * advance + finale.scale) / 2) - 6;
       [...line].forEach((char, i) => {
         if (char === ' ') return;
-        const key = `${char}:${finale.scale}`;
-        const picture = () => paintLogo(char, finale.scale);
+        const key = `${this.show.look}:${char}:${finale.scale}`;
+        const picture = () => paintLogo(char, finale.scale, this.show.look);
         const halo = this.halos.addChild(new Sprite(cached(`halo:${key}`, () => paintHalo(picture()).toTexture())));
         const sprite = this.greeting.addChild(new Sprite(cached(`letter:${key}`, () => picture().toTexture())));
         sprite.position.set(left + i * advance, -80);
         halo.x = sprite.x - HALO;
-        this.#letters.push({ sprite, halo, y: finale.y + row * finale.scale * 10, landed: this.time > FINALE.prompt });
+        this.#letters.push({ sprite, halo, y: finale.y + row * finale.scale * 10, landed: this.time > this.show.times.prompt });
       });
     });
     this.setPrompt(this.#lines);
@@ -118,7 +136,8 @@ export class Finale {
     this.#lines = lines;
     for (const child of this.prompt.removeChildren()) child.destroy({ children: true });
     if (lines.length === 0) return;
-    const { width, finale } = this.layout;
+    const { width } = this.layout;
+    const finale = this.layout[this.show.greeting];
     const widths = lines.map(({ text }) => text.length * 6 - 1);
     const gap = 18;
     const total = finale.stacked ? Math.max(...widths) : widths.reduce((a, b) => a + b + gap);
@@ -141,17 +160,18 @@ export class Finale {
     if (!this.running) return;
     this.time += ms;
     const t = this.time;
-    this.dark.alpha = t < FINALE.burst ? 0.55 * progress(t, 0, 1200) : 0;
-    this.flash.alpha = t < FINALE.burst ? 0 : 0.7 * (1 - progress(t, FINALE.burst, FINALE.burst + 700)) ** 2;
-    this.prompt.visible = t >= FINALE.prompt;
+    this.dark.alpha = t < this.show.times.burst ? 0.55 * progress(t, 0, 1200) : 0;
+    this.flash.alpha = t < this.show.times.burst ? 0 : 0.7 * (1 - progress(t, this.show.times.burst, this.show.times.burst + 700)) ** 2;
+    this.prompt.visible = t >= this.show.times.prompt;
     this.#updateSparks(star);
     this.#updateLetters();
+    this.#updateCountdown(star);
     this.#updateFireworks(view);
   }
 
   #updateSparks(star) {
     const { board } = this.layout;
-    this.sparkLayer.visible = this.time < FINALE.burst;
+    this.sparkLayer.visible = this.time < this.show.times.burst;
     if (!this.sparkLayer.visible) return;
     const arrived = this.#sparks.filter((s) => this.time >= s.from + FLIGHT_MS).length / this.#sparks.length;
     this.gathered.position.set(star.x, star.y);
@@ -173,9 +193,20 @@ export class Finale {
     }
   }
 
+  #updateCountdown(star) {
+    const { countdown, count } = this.show.times;
+    const passed = countdown ? (this.time - countdown) / count : -1;
+    this.count.visible = passed >= 0 && passed < 10;
+    if (!this.count.visible) return;
+    const number = 10 - Math.floor(passed);
+    this.count.texture = cached(`count:${number}`, () => paintLogo(String(number), 9, this.show.look).toTexture());
+    this.count.position.set(star.x + 4, star.y);
+    this.count.scale.set(1 + 0.5 * (1 - Math.min(1, (passed % 1) * 4)) ** 2);
+  }
+
   #updateLetters() {
     this.#letters.forEach((letter, i) => {
-      const from = FINALE.letters + i * LETTER_GAP_MS;
+      const from = this.show.times.letters + i * LETTER_GAP_MS;
       const t = progress(this.time, from, from + DROP_MS);
       letter.sprite.visible = t > 0;
       const wave = t === 1 ? Math.round(Math.sin(this.time / 420 - i * 0.6) * 1.5) : 0;
@@ -194,12 +225,19 @@ export class Finale {
 
   #updateFireworks({ left, right, top }) {
     if (this.time >= this.#nextVolley) {
-      for (let i = 0; i < 9; i++) this.#queue.push(this.#nextVolley + i * 110);
+      for (let i = 0; i < 9 * this.show.rockets; i++) this.#queue.push(this.#nextVolley + i * 110);
       this.#nextVolley += VOLLEY_MS;
     }
     if (this.time >= this.#nextRocket) {
       this.#queue.push(this.time);
-      this.#nextRocket = this.time + 260 + Math.random() * 380;
+      this.#nextRocket = this.time + (260 + Math.random() * 380) / this.show.rockets;
+    }
+    if (this.time >= this.#nextPicture) {
+      this.#nextPicture = this.time + PICTURE_MS;
+      const { rows, palette, options } = this.#pictures[0];
+      this.#pictures.push(this.#pictures.shift());
+      // Below the greeting and above whatever stands in the middle.
+      this.fireworks.picture((left + right) / 2, 100, rows, palette, options);
     }
     this.#queue = this.#queue.filter((due) => {
       if (this.time < due) return true;

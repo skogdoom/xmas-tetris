@@ -1,8 +1,8 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { FINALE, FINALE_SIGNS, progress } from '../finale.js';
+import { finaleOf, progress } from '../finale.js';
 import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
-import { LAST_LEVEL_LINES, LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
+import { LEVEL_COUNT, SECRET_LEVEL, finaleLines, levelName } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
 import { Particles } from './effects.js';
 import { Finale } from './finale.js';
@@ -17,7 +17,6 @@ const GOLD = 0xf2c13d;
 const LEVEL_UP_MS = 4000;
 const TOAST_H = 42;
 const PAN_MS = 52000; // there and back again
-const STAR = { x: 240, y: 73 }; // top of the finale's tree, in the scene
 
 /** Draws a Game. Holds no rules: everything shown is read from the game each frame. */
 export class View {
@@ -35,6 +34,7 @@ export class View {
     this.world = root.addChild(new Container());
     this.scenery = this.world.addChild(new Scenery(SCENE_W, SCENE_H));
     this.fireworks = this.world.addChild(new Particles());
+    this.fireworks.onFlash = (x, y, color) => this.scenery.flash(x, y, color);
     this.curtains = root.addChild(new Graphics());
     this.finale = new Finale(this.fireworks);
     root.addChild(this.finale.shade);
@@ -120,7 +120,8 @@ export class View {
     this.scenery.setLevel(level, instant);
     this.#levelUpTimer = LEVEL_UP_MS;
     this.#level = level;
-    this.#sign = [`Level ${level}`, ...LEVEL_NAMES[level - 1]];
+    this.finale.setShow(finaleOf(level));
+    this.#sign = [`Level ${level}`, ...levelName(level)];
     this.#dressForLevel();
   }
 
@@ -157,7 +158,7 @@ export class View {
 
   /** True when the finale has come far enough to show the score and let the player go on. */
   get finaleDone() {
-    return this.finale.time >= FINALE.prompt;
+    return this.finale.time >= this.finale.show.times.prompt;
   }
 
   /** lines: [{ text, color?, size?, gap? }], centred over the board or the title panel. Empty hides it. */
@@ -185,7 +186,7 @@ export class View {
     this.#drawPreview(this.hold, hidePieces ? null : game.held, game.canHold ? 1 : 0.35);
     game.nextPieces.forEach((type, i) => this.#drawPreview(this.next[i], hidePieces ? null : type));
 
-    this.level.setText(`${game.level}/${LEVEL_COUNT}`);
+    this.level.setText(game.level === SECRET_LEVEL ? '31 Dec' : `${game.level}/${LEVEL_COUNT}`);
     this.toGo.setText(game.linesLeftInLevel);
     this.score.setText(game.score);
     this.best?.setText(highScore);
@@ -202,48 +203,56 @@ export class View {
     this.#updateFinale(ms);
     this.#lightTime += ms;
     for (const bulb of this.fairyLights.children) {
-      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / (500 - this.#finaleStep * 38))) % 4 === 0 ? 0.3 : 1;
+      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / (500 - this.#share * 380))) % 4 === 0 ? 0.3 : 1;
     }
   }
 
-  /** One more line has gone on the last level. */
+  /** How far a level with a finale has come, from 0 to 1. */
+  get #share() {
+    return this.#finaleStep / (finaleLines(this.#level) || 1);
+  }
+
+  /** One more line has gone on a level with a finale. */
   #stepFinale(step) {
     this.#finaleStep = step;
     this.scenery.setFinaleStep(step);
     if (step === 0) return;
     const { board } = this.layout;
-    this.puffs.sparkle(board.x, board.y + BOARD_H * (1 - step / LAST_LEVEL_LINES), 1, 14);
-    this.puffs.sparkle(board.x + BOARD_W, board.y + BOARD_H * (1 - step / LAST_LEVEL_LINES), 1, 14);
+    const y = board.y + BOARD_H * (1 - this.#share);
+    this.puffs.sparkle(board.x, y, 1, 14);
+    this.puffs.sparkle(board.x + BOARD_W, y, 1, 14);
     // Lines left over from the level before should not hide the new level's own sign.
-    if (step < LAST_LEVEL_LINES && this.#levelUpTimer < LEVEL_UP_MS - 100) {
-      this.#sign = FINALE_SIGNS[step - 1];
+    if (this.#share < 1 && this.#levelUpTimer < LEVEL_UP_MS - 100) {
+      this.#sign = this.finale.show.signs[step - 1];
       this.#levelUpTimer = LEVEL_UP_MS;
       this.#dressForLevel();
     }
   }
 
   #updateFinale(ms) {
-    // Golden light climbs the frame of the board, a tenth for each line.
+    // Golden light climbs the frame of the board, a little for each line.
     const { board, width } = this.layout;
     this.goldFrame.clear();
     if (this.#finaleStep > 0) {
-      const h = Math.round(((BOARD_H + 4) * this.#finaleStep) / LAST_LEVEL_LINES);
+      const h = Math.round((BOARD_H + 4) * this.#share);
       const y = board.y + BOARD_H + 2 - h;
       this.goldFrame.rect(board.x - 2, y, 2, h).rect(board.x + BOARD_W, y, 2, h)
         .rect(board.x - 2, board.y + BOARD_H, BOARD_W + 4, 2).fill(0xffd35a);
-      this.goldFrame.alpha = 0.75 + 0.25 * Math.sin(this.#lightTime / (260 - this.#finaleStep * 17));
+      this.goldFrame.alpha = 0.75 + 0.25 * Math.sin(this.#lightTime / (260 - this.#share * 170));
     }
     // The first rockets go up when two lines are left, and more for the very last one.
-    const left = LAST_LEVEL_LINES - this.#finaleStep;
-    if ((left === 1 || left === 2) && Math.random() < ms / (left * 800)) {
+    // On New Year's Eve somebody is always too early, and it only gets worse.
+    const left = finaleLines(this.#level) - this.#finaleStep;
+    const wait = this.#level === SECRET_LEVEL ? 2800 * (1 - this.#share) ** 1.3 + 260 : left <= 2 ? left * 800 : Infinity;
+    if (!this.finale.running && left > 0 && this.hud.visible && Math.random() < ms / wait) {
       const x = Math.random() < 0.4 ? 15 + Math.random() * 85 : 320 + Math.random() * 145;
-      this.fireworks.rocket(x, 222, 25 + Math.random() * 80);
+      this.fireworks.rocket(x, 222, 25 + Math.random() * 80, this.#level === SECRET_LEVEL && this.#share > 0.6);
     }
     if (!this.finale.running) return;
-    this.hud.alpha = 1 - progress(this.finale.time, 900, FINALE.hudGone);
+    this.hud.alpha = 1 - progress(this.finale.time, 900, this.finale.show.times.hudGone);
     this.hud.visible = this.hud.alpha > 0;
     this.finale.update(ms, {
-      star: { x: this.world.x + STAR.x, y: this.world.y + STAR.y },
+      star: { x: this.world.x + this.finale.show.star.x, y: this.world.y + this.finale.show.star.y },
       view: {
         left: Math.max(0, -this.world.x),
         right: Math.min(SCENE_W, width - this.world.x),
@@ -257,8 +266,8 @@ export class View {
     const { x, pan } = this.layout.world;
     if (pan === 0) return;
     if (this.finale.running) { // look at the middle, where the tree is
-      const target = this.layout.width / 2 - STAR.x;
-      const t = progress(this.finale.time, 200, FINALE.burst - 300);
+      const target = this.layout.width / 2 - this.finale.show.star.x;
+      const t = progress(this.finale.time, 200, 2000);
       this.world.x = Math.round(this.world.x + (target - this.world.x) * t);
       return;
     }

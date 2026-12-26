@@ -5,8 +5,8 @@ import { PIECE_TYPES, SHAPES, kicks } from '../src/core/pieces.js';
 import {
   Game, COLS, ROWS, HIDDEN_ROWS, LOCK_DELAY_MS, MAX_LOCK_RESETS, CLEAR_MS,
 } from '../src/core/game.js';
-import { FINALE_SIGNS } from '../src/finale.js';
-import { LAST_LEVEL_LINES, LEVEL_COUNT, gravityMs } from '../src/levels.js';
+import { FINALE_SIGNS, NEW_YEAR_SIGNS, newYear } from '../src/finale.js';
+import { LAST_LEVEL_LINES, LEVEL_COUNT, SECRET_LEVEL, SECRET_LEVEL_LINES, gravityMs } from '../src/levels.js';
 
 /** Fills the bottom rows except one column, and places a vertical I above the gap. */
 function readyToClear(game, rows, gap = 0) {
@@ -227,4 +227,35 @@ test('random play never breaks the board', () => {
 test('every line before the finale has a sign that fits', () => {
   assert.equal(FINALE_SIGNS.length, LAST_LEVEL_LINES - 1);
   for (const line of FINALE_SIGNS.flat()) assert.ok(line.length <= 9, line);
+});
+
+test('the secret level needs 25 lines, speeds up, and is won at midnight', () => {
+  const game = new Game({ startLevel: SECRET_LEVEL });
+  assert.equal(game.linesLeftInLevel, 25);
+  assert.ok(gravityMs(SECRET_LEVEL, 24) < gravityMs(SECRET_LEVEL) && gravityMs(SECRET_LEVEL) <= gravityMs(LEVEL_COUNT) + 1e-9);
+  for (const left of [21, 17, 13, 9, 5, 1]) {
+    clearLines(game, 4);
+    assert.deepEqual([game.linesLeftInLevel, game.level, game.phase], [left, SECRET_LEVEL, 'falling']);
+    assert.equal(game.finaleStep, SECRET_LEVEL_LINES - left);
+  }
+  clearLines(game, 1);
+  assert.equal(game.phase, 'won');
+});
+
+test('the ordinary game still ends at level 24, never at the secret one', () => {
+  const game = new Game({ startLevel: 1 });
+  for (let i = 0; i < 200 && game.phase === 'falling'; i++) game.skipLevel();
+  assert.deepEqual([game.phase, game.level], ['won', LEVEL_COUNT]);
+});
+
+test('each minute before midnight has a sign that fits', () => {
+  assert.equal(NEW_YEAR_SIGNS.length, SECRET_LEVEL_LINES - 1);
+  assert.equal(NEW_YEAR_SIGNS[0][0], '23:36');
+  assert.equal(NEW_YEAR_SIGNS.at(-1)[0], '23:59');
+  for (const line of NEW_YEAR_SIGNS.flat()) assert.ok(line.length <= 9, line);
+});
+
+test('the greeting is for the right year on both sides of midnight', () => {
+  assert.equal(newYear(new Date(2026, 11, 31, 23, 59)), 2027);
+  assert.equal(newYear(new Date(2027, 0, 1, 0, 1)), 2027);
 });

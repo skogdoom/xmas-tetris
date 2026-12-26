@@ -84,7 +84,7 @@ full addresses in `index.html`.
 - `src/render/scenes/` one animated scene per chapter of four levels
 - `src/levels.js` level names, lines per level and speed curve
 - `src/input.js` keyboard handling and key repeat
-- `src/finale.js` timing of the finale, shared by picture and sound
+- `src/finale.js` timing of the finales, shared by picture and sound
 - `src/fullscreen.js` full screen on and off
 - `src/touch.js` touch buttons and gestures
 - `src/render/layout.js` where everything goes on each kind of screen

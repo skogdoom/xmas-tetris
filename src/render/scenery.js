@@ -2,13 +2,14 @@ import { Container } from 'pixi.js';
 import { chapterOf } from '../levels.js';
 import { ForestScene } from './scenes/forest.js';
 import { HolyNightScene } from './scenes/holynight.js';
+import { NewYearScene } from './scenes/newyear.js';
 import { TreeScene } from './scenes/tree.js';
 import { VillageScene } from './scenes/village.js';
 import { WorkshopScene } from './scenes/workshop.js';
 import { YuleScene } from './scenes/yule.js';
 
-// One scene per chapter.
-const SCENES = [ForestScene, YuleScene, VillageScene, TreeScene, WorkshopScene, HolyNightScene];
+// One scene per chapter, and the secret level last.
+const SCENES = [ForestScene, YuleScene, VillageScene, TreeScene, WorkshopScene, HolyNightScene, NewYearScene];
 
 /** Shows the scene that belongs to a level. */
 export class Scenery extends Container {
@@ -31,7 +32,7 @@ export class Scenery extends Container {
     this.#scene.setStep(step, instant);
   }
 
-  /** Lines removed on the last level. The last scene builds up with it, and 5 starts the finale. */
+  /** Lines removed on a level with a finale. Its scene builds up with them, and the last one starts the finale. */
   setFinaleStep(step) {
     this.#scene?.setFinaleStep?.(step);
   }
@@ -39,6 +40,11 @@ export class Scenery extends Container {
   /** Makes the next setLevel start with a fresh scene. */
   renew() {
     this.#chapter = -1;
+  }
+
+  /** A firework lights up the scene. */
+  flash(x, y, color) {
+    this.#scene?.flash?.(x, y, color);
   }
 
   get topColor() {

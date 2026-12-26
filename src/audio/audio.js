@@ -1,7 +1,7 @@
 import { arrangementFor } from './arrangements.js';
 import { Band } from './band.js';
-import { FINALE } from '../finale.js';
-import { LAST_LEVEL_LINES, LEVEL_COUNT } from '../levels.js';
+import { finaleOf } from '../finale.js';
+import { finaleLines } from '../levels.js';
 import { SONGS } from './songs.js';
 
 const LOOK_AHEAD_S = 0.25;
@@ -69,19 +69,24 @@ export class Audio {
     this.musicGain.gain.setTargetAtTime(0.7, this.#ctx.currentTime, 0.05);
   }
 
-  /** The game is won: a hush and a rising roll, then everything at once. */
-  celebrate() {
+  /** The game is won: a hush and a rising roll or a countdown, then everything at once. */
+  celebrate(level) {
     if (!this.#ctx) return;
     const now = this.#ctx.currentTime;
-    const hush = FINALE.burst / 1000;
+    const { times } = finaleOf(level);
+    const hush = times.burst / 1000;
     this.stopMusic();
     this.musicGain.gain.setValueAtTime(0.75, now + hush);
-    this.#playing = `${LEVEL_COUNT}:${LAST_LEVEL_LINES}`;
-    this.#arrangement = arrangementFor(LEVEL_COUNT, LAST_LEVEL_LINES);
+    this.#playing = `${level}:${finaleLines(level)}`;
+    this.#arrangement = arrangementFor(level, finaleLines(level));
     this.#bar = 0;
     this.#nextBarAt = now + hush;
 
     const fx = this.effects;
+    if (times.countdown) {
+      this.#countDown(now, times);
+      return;
+    }
     const notes = [55, 60, 64, 67, 72, 76, 79, 84, 88, 91, 96];
     // Ever closer together and louder, up to the burst.
     for (let i = 0; i < 34; i++) {
@@ -92,6 +97,25 @@ export class Audio {
     fx.drum(now + hush, 0.7);
     fx.bang(now + hush, 0.4);
     for (const note of [60, 64, 67, 72]) fx.choir(now + hush, note, 2.4, 0.06);
+  }
+
+  /** Church bells count the last ten seconds. At midnight corks fly and the ships in the harbour join in. */
+  #countDown(now, { countdown, count, burst }) {
+    const fx = this.effects;
+    const midnight = now + burst / 1000;
+    for (let i = 0; i < 10; i++) {
+      const t = now + (countdown + i * count) / 1000;
+      fx.tower(t, 55, 0.12 + i * 0.012);
+      fx.drum(t, 0.25 + i * 0.03);
+      fx.tick(t + count / 2000, 1800, 0.08);
+    }
+    for (let i = 0; i < 24; i++) fx.sleigh(midnight - 1.8 + (i / 24) ** 0.7 * 1.75, 0.03 + i * 0.004);
+    fx.drum(midnight, 0.7);
+    fx.bang(midnight, 0.4);
+    fx.cork(midnight + 0.12, 0.3);
+    fx.cork(midnight + 0.34, 0.26);
+    for (const note of [55, 59, 62, 67]) fx.choir(midnight, note, 2.4, 0.06);
+    for (const [late, note, length] of [[0.5, 43, 1.8], [2.6, 38, 1.4], [4.4, 43, 2.4], [9, 41, 1.6]]) fx.horn(midnight + late, note, length, 0.09);
   }
 
   stopMusic() {

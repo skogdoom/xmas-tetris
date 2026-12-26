@@ -1,7 +1,7 @@
 import { Application, TextureSource } from 'pixi.js';
 import { Audio } from './audio/audio.js';
 import { Game } from './core/game.js';
-import { LEVEL_COUNT } from './levels.js';
+import { SECRET_LEVEL, isLevel } from './levels.js';
 import { FullScreen } from './fullscreen.js';
 import { Input } from './input.js';
 import { loadRecords, saveRecords } from './storage.js';
@@ -22,7 +22,7 @@ const ESC_GUARD_MS = 300;
 /** ?level=14 starts there, for testing. Returns null when absent or invalid. */
 function practiceLevel() {
   const level = Number(new URLSearchParams(location.search).get('level'));
-  return Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT ? level : null;
+  return isLevel(level) ? level : null;
 }
 
 /** True when the main way to point is a finger. */
@@ -69,6 +69,7 @@ async function main() {
 
   const overlayFor = (name) => {
     const touch = layout.kind !== 'desktop';
+    const start = practice === SECRET_LEVEL ? 'Secret: 31 December' : `Practice from level ${practice}`;
     if (name === 'title' && touch) {
       return [
         { text: 'Drag  move' },
@@ -78,7 +79,7 @@ async function main() {
         { text: 'Or use the buttons', gap: 14 },
         { text: 'Tap to start', color: GOLD, gap: 14 },
         practice
-          ? { text: `Practice from level ${practice}`, color: DIM }
+          ? { text: start, color: DIM }
           : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
       ];
     }
@@ -90,7 +91,7 @@ async function main() {
         { text: fullScreen.available ? 'M  sound on/off    F  full screen' : 'M  sound on/off', gap: 16 },
         { text: 'Press Enter to start', color: GOLD, gap: 16 },
         practice
-          ? { text: `Practice from level ${practice}   N  next level`, color: DIM }
+          ? { text: `${start}   N  next ${practice === SECRET_LEVEL ? 'minute' : 'level'}`, color: DIM }
           : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
       ];
     }
@@ -121,7 +122,7 @@ async function main() {
     if (game.phase === 'over') {
       audio.stopMusic();
     } else {
-      audio.celebrate();
+      audio.celebrate(game.level);
       view.showFinale(game);
     }
     show('ended');

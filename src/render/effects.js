@@ -9,18 +9,20 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export class Particles extends Container {
   #specks = [];
   onBang = () => {};
+  onFlash = () => {};
 
   /**
    * trail: colour of the sparks it leaves behind. onEnd: called when its life is over.
    * glow: a round light instead of a speck.
+   * to: [dx, dy] to fly to and stay at, before falling, instead of vx and vy.
    */
-  spawn({ x, y, vx, vy, life, color, size = 1, gravity = 60, trail = null, onEnd = null, glow = false }) {
+  spawn({ x, y, vx, vy, life, color, size = 1, gravity = 60, trail = null, onEnd = null, glow = false, to = null }) {
     const sprite = this.addChild(new Sprite(glow ? cached('glow:34', () => glowTexture(34)) : Texture.WHITE));
     if (glow) sprite.anchor.set(0.5);
     sprite.setSize(size);
     sprite.tint = color;
     sprite.position.set(Math.round(x), Math.round(y));
-    this.#specks.push({ sprite, x, y, vx, vy, life, age: 0, gravity, trail, onEnd });
+    this.#specks.push({ sprite, x, y, vx, vy, life, age: 0, gravity, trail, onEnd, to, from: [x, y] });
   }
 
   /** Snow puffing out of a rectangle. */
@@ -61,6 +63,7 @@ export class Particles extends Container {
   firework(x, y, { big = false, kind = pick(['rings', 'rings', 'willow', 'star']) } = {}) {
     this.onBang();
     const color = pick(COLORS);
+    this.onFlash(x, y, color);
     const power = big ? 1.6 : 1;
     const extra = big ? 1 : 0; // added to the size of each speck
     this.spawn({ x, y, vx: 0, vy: 0, life: 420, color: kind === 'willow' ? 0xffc84a : color, size: big ? 110 : 60, gravity: 0, glow: true });
@@ -97,6 +100,19 @@ export class Particles extends Container {
     }
   }
 
+  /** A firework that draws a picture. rows: characters looked up in palette, '.' is empty. */
+  picture(x, y, rows, palette, { pitch = 4, life = 2600, size = 2 } = {}) {
+    this.onBang();
+    const colors = Object.values(palette);
+    this.onFlash(x, y, colors[0]);
+    this.spawn({ x, y, vx: 0, vy: 0, life: 500, color: colors[0], size: 130, gravity: 0, glow: true });
+    rows.forEach((row, j) => [...row].forEach((char, i) => {
+      if (char === '.') return;
+      const to = [(i - (row.length - 1) / 2) * pitch, (j - (rows.length - 1) / 2) * pitch];
+      this.spawn({ x, y, vx: 0, vy: 0, life: life + Math.random() * 500, color: palette[char], size, gravity: 5, to });
+    }));
+  }
+
   clear() {
     for (const { sprite } of this.#specks.splice(0)) sprite.destroy();
   }
@@ -114,6 +130,12 @@ export class Particles extends Container {
       p.vy += p.gravity * s;
       p.x += p.vx * s;
       p.y += p.vy * s;
+      if (p.to) {
+        const flown = 1 - (1 - Math.min(1, p.age / 650)) ** 3;
+        const fall = Math.max(0, p.age - 1500) / 1000;
+        p.x = p.from[0] + p.to[0] * flown;
+        p.y = p.from[1] + p.to[1] * flown + p.gravity * fall * fall;
+      }
       p.sprite.position.set(Math.round(p.x), Math.round(p.y));
       p.sprite.alpha = Math.min(1, (2 * (p.life - p.age)) / p.life);
       if (p.trail !== null) {

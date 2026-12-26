@@ -33,8 +33,10 @@ test('on every phone all parts are on screen, apart, and big enough to touch', (
         assert.ok(Math.min(b.w, b.h) * l.scale >= min, `${name}: ${b.name} is ${Math.round(Math.min(b.w, b.h) * l.scale)}px`);
         assert.equal(buttonAt(l, b.x + b.w / 2, b.y + b.h / 2), b.name);
       }
-      const widest = Math.max(...l.finale.lines.map((line) => line.length)) * 6 * l.finale.scale;
-      assert.ok(widest <= l.width, `${name}: greeting fits`);
+      for (const { lines, scale } of [l.finale, l.newYear]) {
+        const widest = Math.max(...lines.map((line) => line.length)) * 6 * scale;
+        assert.ok(widest <= l.width, `${name}: greeting fits`);
+      }
       assert.ok(isOnHold(l, l.hold.x + 5, l.hold.y + 5));
     }
   }

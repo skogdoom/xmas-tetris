@@ -1,4 +1,4 @@
-import { chapterOf } from '../levels.js';
+import { SECRET_LEVEL, chapterOf } from '../levels.js';
 
 // Each step of a chapter adds the parts in its own list to those before it.
 const CHAPTERS = [
@@ -26,8 +26,21 @@ const LAST_STEPS = [
   { bpm: 126, add: ['tower'] },
 ];
 
-/** What to play on a level. finaleStep: lines removed on the last level. */
+// New Year's Eve starts with little more than a ticking clock and ends as a disco.
+const SECRET = { song: 'auld', lead: 'bell', wind: 0.25 };
+const SECRET_PARTS = {
+  0: ['lead', 'tick'], 1: ['pad'], 3: ['bass'], 5: ['pluck'], 7: ['disco'], 9: ['hats'], 12: ['octaves'],
+  15: ['flute'], 17: ['choir'], 19: ['echo'], 21: ['strings'], 23: ['roll'], 25: ['tower'],
+};
+
+function newYearsEve(step) {
+  const parts = Object.entries(SECRET_PARTS).filter(([from]) => Number(from) <= step).flatMap(([, add]) => add);
+  return { ...SECRET, bpm: step === 25 ? 128 : 88 + step * 2, parts: new Set(parts) };
+}
+
+/** What to play on a level. finaleStep: lines removed on a level with a finale. */
 export function arrangementFor(level, finaleStep = 0) {
+  if (level === SECRET_LEVEL) return newYearsEve(finaleStep);
   const { chapter, step } = chapterOf(level);
   if (chapter === 5 && step === 4) {
     const steps = LAST_STEPS.slice(0, finaleStep + 1);

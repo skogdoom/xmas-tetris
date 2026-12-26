@@ -69,6 +69,15 @@ const SOURCES = {
       | C4 C5:2 A4 | G4:1.5 F4:.5 E4 F4 | E4:2 D4:2 | C4:4 | -:4`,
     chords: 'C C G C F G C C C C C C C G G F C G C C',
   },
+  // Auld Lang Syne (Scottish, 1700s). The upbeat to the first bar is at the end of the last one.
+  auld: {
+    beatsPerBar: 4,
+    melody: `G4:1.5 G4:.5 G4 B4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 G4:.5 B4 D5 | E5:3 E5
+      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 E4:.5 E4 D4 | G4:3 E5
+      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 E5 | D5:1.5 B4:.5 B4 D5 | E5:3 E5
+      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 E4:.5 E4 D4 | G4:3 D4`,
+    chords: 'G D G C G D C G G D G C G D Em G',
+  },
 };
 
 const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

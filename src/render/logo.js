@@ -3,8 +3,15 @@ import { PixelCanvas } from './pixels.js';
 
 const MARGIN = 6;
 
-/** The title in candy-cane letters with snow on top. */
-export function paintLogo(text, scale = 6) {
+// Stripes: light, its edge, dark, its edge, and how many of 14 pixels are light.
+const LOOKS = {
+  candy: ['#fdf6ea', '#c3c6de', '#e23a42', '#9c1f38', 6],
+  sweden: ['#ffd62e', '#d99a1c', '#2f6fd0', '#1b4590', 10],
+};
+
+/** The title in striped letters with snow on top. look: 'candy' | 'sweden' */
+export function paintLogo(text, scale = 6, look = 'candy') {
+  const [light, lightEdge, dark, darkEdge, share] = LOOKS[look];
   const c = new PixelCanvas(
     text.length * (GLYPH_WIDTH + 1) * scale + MARGIN * 2,
     GLYPH_HEIGHT * scale + MARGIN * 2,
@@ -21,9 +28,9 @@ export function paintLogo(text, scale = 6) {
   for (let y = 0; y < c.height; y++) {
     for (let x = 0; x < c.width; x++) {
       if (inside(x, y)) {
-        const stripe = (x + y) % 14 < 6;
+        const stripe = (x + y) % 14 < share;
         const edge = !inside(x, y + 1) || !inside(x + 1, y);
-        c.set(x, y, stripe ? (edge ? '#c3c6de' : '#fdf6ea') : edge ? '#9c1f38' : '#e23a42');
+        c.set(x, y, stripe ? (edge ? lightEdge : light) : edge ? darkEdge : dark);
       } else if ([[-1, 0], [1, 0], [0, -1], [0, 1], [-2, -2], [-1, -1], [-2, -1], [-1, -2]].some(([dx, dy]) => inside(x + dx, y + dy))) {
         c.set(x, y, '#2b1226');
       }

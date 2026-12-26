@@ -1,6 +1,6 @@
 import { Bag } from './bag.js';
 import { SHAPES, kicks } from './pieces.js';
-import { LAST_LEVEL_LINES, LEVEL_COUNT, LINES_PER_LEVEL, gravityMs, linesToFinish } from '../levels.js';
+import { LEVEL_COUNT, LINES_PER_LEVEL, finaleLines, gravityMs, linesToFinish } from '../levels.js';
 
 export const COLS = 10;
 export const VISIBLE_ROWS = 20;
@@ -44,9 +44,10 @@ export class Game {
     return Math.max(0, linesToFinish(this.level) - this.lines);
   }
 
-  /** Lines removed on the last level, from 0 to LAST_LEVEL_LINES. Always 0 before it. */
+  /** Lines removed so far on a level that ends with a finale. Always 0 on the others. */
   get finaleStep() {
-    return this.level === LEVEL_COUNT ? LAST_LEVEL_LINES - this.linesLeftInLevel : 0;
+    const lines = finaleLines(this.level);
+    return lines ? lines - this.linesLeftInLevel : 0;
   }
 
   get nextPieces() {
@@ -79,9 +80,8 @@ export class Game {
       return;
     }
 
-    const interval = this.softDrop
-      ? Math.min(SOFT_DROP_MS, gravityMs(this.level))
-      : gravityMs(this.level);
+    const gravity = gravityMs(this.level, this.finaleStep);
+    const interval = this.softDrop ? Math.min(SOFT_DROP_MS, gravity) : gravity;
     this.fallTimer += ms;
     while (this.fallTimer >= interval && !this.#grounded()) {
       this.fallTimer -= interval;
@@ -134,10 +134,10 @@ export class Game {
     return true;
   }
 
-  /** Testing aid: jumps to the next level, keeping the board. On the last level it counts one line. */
+  /** Testing aid: jumps to the next level, keeping the board. On a level with a finale it counts one line. */
   skipLevel() {
     if (this.phase !== 'falling') return;
-    if (this.level === LEVEL_COUNT) {
+    if (finaleLines(this.level)) {
       this.lines++;
       if (this.linesLeftInLevel === 0) this.#win();
       return;
@@ -224,12 +224,13 @@ export class Game {
     this.score += LINE_SCORES[count] * this.level;
     this.lines += count;
 
-    if (this.lines >= linesToFinish(LEVEL_COUNT)) {
-      this.#win();
-      return;
-    }
     const level = Math.min(LEVEL_COUNT, Math.floor(this.lines / LINES_PER_LEVEL) + 1);
-    if (level > this.level) {
+    if (finaleLines(this.level)) {
+      if (this.linesLeftInLevel === 0) {
+        this.#win();
+        return;
+      }
+    } else if (level > this.level) {
       this.level = level;
       this.events.push({ type: 'levelUp', level });
     }
