@@ -44,6 +44,11 @@ export class Game {
     return Math.max(0, this.level * LINES_PER_LEVEL - this.lines);
   }
 
+  /** Lines removed on the last level, from 0 to LINES_PER_LEVEL. Always 0 before it. */
+  get finaleStep() {
+    return this.level === LEVEL_COUNT ? LINES_PER_LEVEL - this.linesLeftInLevel : 0;
+  }
+
   get nextPieces() {
     return this.bag.peek(3);
   }
@@ -129,9 +134,14 @@ export class Game {
     return true;
   }
 
-  /** Testing aid: jumps to the start of the next level, keeping the board. */
+  /** Testing aid: jumps to the next level, keeping the board. On the last level it counts one line. */
   skipLevel() {
-    if (this.phase !== 'falling' || this.level >= LEVEL_COUNT) return;
+    if (this.phase !== 'falling') return;
+    if (this.level === LEVEL_COUNT) {
+      this.lines++;
+      if (this.linesLeftInLevel === 0) this.#win();
+      return;
+    }
     this.lines = this.level * LINES_PER_LEVEL;
     this.level++;
     this.events.push({ type: 'levelUp', level: this.level });
@@ -215,8 +225,7 @@ export class Game {
     this.lines += count;
 
     if (this.lines >= LEVEL_COUNT * LINES_PER_LEVEL) {
-      this.phase = 'won';
-      this.events.push({ type: 'won' });
+      this.#win();
       return;
     }
     const level = Math.floor(this.lines / LINES_PER_LEVEL) + 1;
@@ -225,6 +234,11 @@ export class Game {
       this.events.push({ type: 'levelUp', level });
     }
     this.#spawn(this.bag.next());
+  }
+
+  #win() {
+    this.phase = 'won';
+    this.events.push({ type: 'won' });
   }
 
   #gameOver() {

@@ -7,12 +7,12 @@ import { Scene } from './scene.js';
 
 const SKY = ['#0b1033', '#131b48', '#1e2b60', '#2f4078', '#48558c', '#6a6b98', '#94829f'];
 const TREES = [{ x: 424, base: 250, h: 208 }, { x: 52, base: 250, h: 150 }];
-const LIGHT_COLORS = [0xffd35a, 0xff6a5c, 0x7fe08a, 0x8fc7ff];
+export const LIGHT_COLORS = [0xffd35a, 0xff6a5c, 0x7fe08a, 0x8fc7ff];
 const BAUBLES = [['#d8343c', '#ff9284', '#8c1f2e'], ['#f2c13d', '#ffeb9a', '#b07a1c'], ['#4668d9', '#9db6ff', '#283a91'], ['#c9d0e6', '#ffffff', '#8a93b8']];
 const groundY = (x) => 240 + Math.sin(x / 60) * 1.5;
 
 /** Half the width of a tree at a height counted from its top, a little inside the edge. */
-const reach = (h, y) => 1 + h * 0.27 * (y / h) * 0.78;
+export const reach = (h, y) => 1 + h * 0.27 * (y / h) * 0.78;
 
 function paintTown(c) {
   const random = seededRandom(55);
@@ -70,11 +70,11 @@ const STAR = [
   '......K......', '.....KYK.....', '.....KYK.....', '....KYLYK....', 'KKKKKYLYKKKKK', 'KYYYYLLLYYYyK',
   '.KYYLLLLLYyK.', '..KYLLLLYyK..', '..KYLLLLYyK..', '.KYYLYyLYYyK.', '.KYYyK.KyYyK.', 'KYyKK...KKyyK', 'KKK.......KKK',
 ];
-const starTexture = () => cached('star', () => new PixelCanvas(13, 13)
+export const starTexture = () => cached('star', () => new PixelCanvas(13, 13)
   .stamp(STAR, { K: '#8a4a1c', Y: '#ffd35a', L: '#fff6cf', y: '#e09a34' }).toTexture());
 
 /** Long thin rays around the star, drawn once and turned between two angles. */
-const rayTexture = () => cached('rays', () => {
+export const rayTexture = () => cached('rays', () => {
   const c = new PixelCanvas(81, 81);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;

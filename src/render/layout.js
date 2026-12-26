@@ -40,6 +40,7 @@ function wide(width, height) {
     toast: { x: right, y: y + 131 },
     world: { x, y: height - SCENE_H, pan: 0 },
     title: { logoScale: 6, logoY: y + 13, panelY: y + 77, panelW: 236, panelH: 116 },
+    finale: { lines: ['MERRY X-MAS!'], scale: 5, y: height - SCENE_H + 9, promptY: height - 11, stacked: false },
   };
 }
 
@@ -99,6 +100,7 @@ function portrait(cssWidth, cssHeight, fullscreen) {
     toast: { x: column, y: statsY },
     // The scene is wider than the screen, so the view wanders from side to side.
     world: { x: 0, y: height - SCENE_H, pan: Math.max(0, SCENE_W - width) },
+    finale: { lines: ['MERRY', 'X-MAS!'], scale: 4, y: y + 2, promptY: y + 84, stacked: true },
     title: { logoScale: 4, logoY: y + 22, panelY: y + 74, panelW: width - 8, panelH: 136 },
     buttons: [
       ...clusters(width, height - 2 * rowH - GAP * 2, size, rowH),

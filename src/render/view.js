@@ -1,9 +1,11 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { FINALE, FINALE_SIGNS, progress } from '../finale.js';
 import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
-import { LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';
+import { LEVEL_COUNT, LEVEL_NAMES, LINES_PER_LEVEL } from '../levels.js';
 import { BLOCK, createBlockTextures } from './blocks.js';
 import { Particles } from './effects.js';
+import { Finale } from './finale.js';
 import { PixelText } from './font.js';
 import { BOARD_H, BOARD_W, PANEL_W, SCENE_H, SCENE_W } from './layout.js';
 import { logoTexture } from './logo.js';
@@ -15,6 +17,7 @@ const GOLD = 0xf2c13d;
 const LEVEL_UP_MS = 4000;
 const TOAST_H = 42;
 const PAN_MS = 52000; // there and back again
+const STAR = { x: 240, y: 73 }; // top of the finale's tree, in the scene
 
 /** Draws a Game. Holds no rules: everything shown is read from the game each frame. */
 export class View {
@@ -24,6 +27,8 @@ export class View {
   #lightTime = 0;
   #panTime = 0;
   #level = 1;
+  #sign = [];
+  #finaleStep = 0;
 
   constructor(root) {
     this.sky = root.addChild(new Sprite(Texture.WHITE));
@@ -31,10 +36,13 @@ export class View {
     this.scenery = this.world.addChild(new Scenery(SCENE_W, SCENE_H));
     this.fireworks = this.world.addChild(new Particles());
     this.curtains = root.addChild(new Graphics());
+    this.finale = new Finale(this.fireworks);
+    root.addChild(this.finale.shade);
     this.hud = root.addChild(new Container());
     this.muted = root.addChild(new PixelText({ text: 'Muted', align: 'right', color: GOLD }));
     this.overlay = root.addChild(new Container());
     this.logo = root.addChild(new Sprite());
+    root.addChild(this.finale.front);
   }
 
   /** Builds the panels for a layout. Can be called again when the screen changes. */
@@ -92,13 +100,14 @@ export class View {
     this.toastLines = [6, 18, 28].map((y, i) =>
       this.toast.addChild(new PixelText({ x: PANEL_W / 2, y, align: 'center', color: i ? 0xffffff : GOLD })));
     this.puffs = stage.addChild(new Particles());
+    this.finale.setLayout(layout);
     this.#dressForLevel();
   }
 
   /** Signs and frame decorations for the current level. */
   #dressForLevel() {
     const level = this.#level;
-    [`Level ${level}`, ...LEVEL_NAMES[level - 1]].forEach((text, i) => this.toastLines[i].setText(text));
+    this.#sign.forEach((text, i) => this.toastLines[i].setText(text));
     // The frame gathers ice on level 2 and snow from level 3.
     const indoors = level >= 17 && level <= 20; // the workshop
     this.icicles.visible = level >= 2 && !indoors;
@@ -111,6 +120,7 @@ export class View {
     this.scenery.setLevel(level, instant);
     this.#levelUpTimer = LEVEL_UP_MS;
     this.#level = level;
+    this.#sign = [`Level ${level}`, ...LEVEL_NAMES[level - 1]];
     this.#dressForLevel();
   }
 
@@ -134,6 +144,20 @@ export class View {
     this.fireworks.clear();
     this.puffs.clear();
     this.hud.visible = true;
+    this.hud.alpha = 1;
+    this.finale.stop();
+    if (this.#finaleStep > 0) this.scenery.renew();
+    this.#finaleStep = 0;
+  }
+
+  /** The game is won. Runs until the next showGame. */
+  showFinale(game) {
+    this.finale.start(game.board);
+  }
+
+  /** True when the finale has come far enough to show the score and let the player go on. */
+  get finaleDone() {
+    return this.finale.time >= FINALE.prompt;
   }
 
   /** lines: [{ text, color?, size?, gap? }], centred over the board or the title panel. Empty hides it. */
@@ -156,6 +180,7 @@ export class View {
   }
 
   update(game, { ms, highScore, practice, hidePieces, muted }) {
+    if (game.finaleStep !== this.#finaleStep) this.#stepFinale(game.finaleStep);
     this.#drawBoard(game, hidePieces);
     this.#drawPreview(this.hold, hidePieces ? null : game.held, game.canHold ? 1 : 0.35);
     game.nextPieces.forEach((type, i) => this.#drawPreview(this.next[i], hidePieces ? null : type));
@@ -174,20 +199,68 @@ export class View {
     this.#pan(ms);
     this.puffs.update(ms);
     this.fireworks.update(ms);
-    if (game.phase === 'won' && Math.random() < ms / 450) {
-      const left = Math.random() < 0.4;
-      this.fireworks.firework(left ? 15 + Math.random() * 90 : 315 + Math.random() * 150, 20 + Math.random() * 110);
-    }
+    this.#updateFinale(ms);
     this.#lightTime += ms;
     for (const bulb of this.fairyLights.children) {
-      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / 500)) % 4 === 0 ? 0.3 : 1;
+      bulb.alpha = (bulb.group + Math.floor(this.#lightTime / (500 - this.#finaleStep * 80))) % 4 === 0 ? 0.3 : 1;
     }
+  }
+
+  /** One more line has gone on the last level. */
+  #stepFinale(step) {
+    this.#finaleStep = step;
+    this.scenery.setFinaleStep(step);
+    if (step === 0) return;
+    const { board } = this.layout;
+    this.puffs.sparkle(board.x, board.y + BOARD_H * (1 - step / LINES_PER_LEVEL), 1, 14);
+    this.puffs.sparkle(board.x + BOARD_W, board.y + BOARD_H * (1 - step / LINES_PER_LEVEL), 1, 14);
+    // Lines left over from the level before should not hide the new level's own sign.
+    if (step < LINES_PER_LEVEL && this.#levelUpTimer < LEVEL_UP_MS - 100) {
+      this.#sign = FINALE_SIGNS[step - 1];
+      this.#levelUpTimer = LEVEL_UP_MS;
+      this.#dressForLevel();
+    }
+  }
+
+  #updateFinale(ms) {
+    // Golden light climbs the frame of the board, a fifth for each line.
+    const { board, width } = this.layout;
+    this.goldFrame.clear();
+    if (this.#finaleStep > 0) {
+      const h = Math.round(((BOARD_H + 4) * this.#finaleStep) / LINES_PER_LEVEL);
+      const y = board.y + BOARD_H + 2 - h;
+      this.goldFrame.rect(board.x - 2, y, 2, h).rect(board.x + BOARD_W, y, 2, h)
+        .rect(board.x - 2, board.y + BOARD_H, BOARD_W + 4, 2).fill(0xffd35a);
+      this.goldFrame.alpha = 0.75 + 0.25 * Math.sin(this.#lightTime / (260 - this.#finaleStep * 35));
+    }
+    // The first fireworks go up when one line is left.
+    if (this.#finaleStep === LINES_PER_LEVEL - 1 && Math.random() < ms / 1600) {
+      const x = Math.random() < 0.4 ? 15 + Math.random() * 85 : 320 + Math.random() * 145;
+      this.fireworks.rocket(x, 222, 25 + Math.random() * 80);
+    }
+    if (!this.finale.running) return;
+    this.hud.alpha = 1 - progress(this.finale.time, 900, FINALE.hudGone);
+    this.hud.visible = this.hud.alpha > 0;
+    this.finale.update(ms, {
+      star: { x: this.world.x + STAR.x, y: this.world.y + STAR.y },
+      view: {
+        left: Math.max(0, -this.world.x),
+        right: Math.min(SCENE_W, width - this.world.x),
+        top: -this.world.y,
+      },
+    });
   }
 
   /** On a narrow screen the view drifts over the scene, resting at each side. */
   #pan(ms) {
     const { x, pan } = this.layout.world;
     if (pan === 0) return;
+    if (this.finale.running) { // look at the middle, where the tree is
+      const target = this.layout.width / 2 - STAR.x;
+      const t = progress(this.finale.time, 200, FINALE.burst - 300);
+      this.world.x = Math.round(this.world.x + (target - this.world.x) * t);
+      return;
+    }
     this.#panTime += ms;
     const swing = Math.cos((this.#panTime / PAN_MS) * Math.PI * 2) * 1.25;
     const t = (1 - Math.max(-1, Math.min(1, swing))) / 2;
@@ -211,7 +284,7 @@ export class View {
     game.board.forEach((row, y) => {
       const clearing = game.clearingRows.includes(y);
       row.forEach((type, x) => {
-        if (type) put(x, y, clearing ? Texture.WHITE : this.#textures.solid[type]);
+        if (type && !(this.finale.running && this.finale.hasLeft(x, y - HIDDEN_ROWS))) put(x, y, clearing ? Texture.WHITE : this.#textures.solid[type]);
       });
     });
 
@@ -247,6 +320,7 @@ export class View {
     const { board, hold, next, stats } = this.layout;
     const g = stage.addChild(new Graphics());
     panel(g, board.x, board.y, BOARD_W, BOARD_H);
+    this.goldFrame = stage.addChild(new Graphics());
     for (let x = 1; x < COLS; x++) g.rect(board.x + x * BLOCK, board.y, 1, BOARD_H).fill(0x121831);
     for (let y = 1; y < VISIBLE_ROWS; y++) g.rect(board.x, board.y + y * BLOCK, BOARD_W, 1).fill(0x121831);
     for (const { x, y, h } of [hold, stats, next]) panel(g, x, y, PANEL_W, h);

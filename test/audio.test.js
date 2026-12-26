@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SONGS, chordNotes, frequency, midi } from '../src/audio/songs.js';
 import { arrangementFor } from '../src/audio/arrangements.js';
 import { Band } from '../src/audio/band.js';
-import { LEVEL_COUNT } from '../src/levels.js';
+import { LEVEL_COUNT, LINES_PER_LEVEL } from '../src/levels.js';
 
 // Importing songs.js already checks that every bar adds up and has a chord.
 test('note names become the right pitches', () => {
@@ -31,5 +31,13 @@ test('every level has a playable arrangement, and chapters only add parts', () =
       for (const part of previous.parts) assert.ok(now.parts.has(part));
     }
     previous = now;
+  }
+});
+
+test('the last level only adds parts on the way to the finale', () => {
+  for (let step = 1; step <= LINES_PER_LEVEL; step++) {
+    const [before, now] = [step - 1, step].map((n) => arrangementFor(LEVEL_COUNT, n));
+    assert.ok(now.parts.size > before.parts.size);
+    for (const part of before.parts) assert.ok(now.parts.has(part));
   }
 });

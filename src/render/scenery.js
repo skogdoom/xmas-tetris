@@ -31,6 +31,16 @@ export class Scenery extends Container {
     this.#scene.setStep(step, instant);
   }
 
+  /** Lines removed on the last level. The last scene builds up with it, and 5 starts the finale. */
+  setFinaleStep(step) {
+    this.#scene?.setFinaleStep?.(step);
+  }
+
+  /** Makes the next setLevel start with a fresh scene. */
+  renew() {
+    this.#chapter = -1;
+  }
+
   get topColor() {
     return this.#scene?.topColor ?? '#090d26';
   }

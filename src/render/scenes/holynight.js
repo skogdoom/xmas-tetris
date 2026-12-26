@@ -1,14 +1,20 @@
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { FINALE, progress } from '../../finale.js';
+import { LINES_PER_LEVEL } from '../../levels.js';
+import { Particles } from '../effects.js';
 import { LuciaFigure, MiniSanta, cached } from '../figures.js';
 import { SNOW_GROUND, paintGround, paintSky, paintSpruce, paintSpruceRow } from '../nature.js';
 import { Odin } from '../odin.js';
 import { PixelCanvas, dither, glowTexture, paintLimbs, seededRandom } from '../pixels.js';
 import { Sleigh } from '../reindeer.js';
 import { Scene } from './scene.js';
+import { LIGHT_COLORS, paintDecorations, rayTexture, reach, starTexture } from './tree.js';
 
 const SKY = ['#080c2a', '#0d1540', '#14235a', '#1f3672', '#335089', '#55709f', '#8496b4'];
 const groundY = (x) => 240 + Math.sin(x / 55 + 1) * 2;
 const TOWER = { x: 408, base: 240, w: 34, h: 104 };
+// Grows in the finale, where the board has been.
+const TREE = { x: 240, base: 246, h: 170 };
 const BELFRY_Y = TOWER.base - TOWER.h + 8;
 
 function paintChurch(c) {
@@ -157,6 +163,10 @@ const AURORA_COLORS = [0x4af0a0, 0x5ce0c8, 0x7aa8ff, 0xb07cff];
 /** Chapter 6, levels 21 to 24: church bells, the nativity, angels, and everyone at once. */
 export class HolyNightScene extends Scene {
   #flight = 0;
+  #finaleStep = 0;
+  #finaleTime = 0;
+  #nextMeteor = 0;
+  #dancers = [];
 
   constructor(width, height) {
     super(width, height);
@@ -186,6 +196,17 @@ export class HolyNightScene extends Scene {
       return band;
     });
 
+    // A golden dawn that rises with every line on the last level.
+    this.dawn = this.addChild(new Sprite(cached('dawn', () => {
+      const c = new PixelCanvas(width, 130);
+      for (let y = 0; y < 130; y++) for (let x = 0; x < width; x++) if (dither(x, y, (y / 129) ** 1.6 * 0.9)) c.set(x, y, '#ff7a2a');
+      return c.toTexture();
+    })));
+    this.dawn.blendMode = 'add';
+    this.dawn.y = 92;
+    this.dawn.alpha = 0;
+    this.meteors = this.addChild(new Particles());
+
     this.sky = this.fromStep(4, new Container());
     this.sleigh = this.sky.addChild(new Sleigh());
     this.odin = this.sky.addChild(new Odin());
@@ -214,6 +235,9 @@ export class HolyNightScene extends Scene {
       glow.position.set(x, y);
       return glow;
     };
+    this.starRays = this.star.addChild(new Sprite(rayTexture()));
+    this.starRays.anchor.set(0.5);
+    this.starRays.alpha = 0;
     this.starGlow = shine(34, 0xfff0a8, 0.7, 0, 0, this.star);
     this.star.addChild(new Sprite(cached('bethlehem', () => {
       const c = new PixelCanvas(41, 70);
@@ -259,7 +283,150 @@ export class HolyNightScene extends Scene {
       }).place(x, 262)));
     this.lucia = this.crowd.addChild(new LuciaFigure('lucia'));
     this.lucia.position.set(406, 264);
+    // They come running when the last lines go.
+    this.latecomers = [8, 32, 58, 82, 104, 318, 340, 372, 396, 416, 440, 464].map((x, i) =>
+      Object.assign(this.crowd.addChild(new MiniSanta({
+        poses: [['kick', 'up'], ['up', 'down'], ['up', 'kick']][i % 3], phase: i % 2, hop: 6, every: 330,
+        coat: ['red', 'green', 'red', 'blue', 'red', 'grey'][i % 6],
+      })), { homeX: x, homeY: 268 - (i % 2) * 3, side: x < 240 ? -1 : 1, run: 0 }));
+    for (const santa of this.latecomers) santa.visible = false;
+    this.glory = this.addChild(new Container());
     this.addSnow(60);
+  }
+
+  /** Lines removed on the last level: 0 to 4 build up, 5 starts the finale. */
+  setFinaleStep(step) {
+    this.#finaleStep = step;
+    if (step === LINES_PER_LEVEL && !this.tree) this.#plantTree();
+  }
+
+  #plantTree() {
+    this.#finaleTime = 0;
+    const { x, base, h } = TREE;
+    const top = base - h;
+    const add = (child, parent = this.glory) => parent.addChild(child);
+    const centred = (texture, parent) => {
+      const sprite = add(new Sprite(texture), parent);
+      sprite.anchor.set(0.5);
+      return sprite;
+    };
+    this.treeShine = centred(cached('glow:80', () => glowTexture(80)));
+    this.treeShine.tint = 0xffc860;
+    this.treeShine.scale.set(1.5);
+    this.treeShine.position.set(x, base - h * 0.42);
+    const behind = add(new Container());
+
+    this.tree = add(new Sprite(cached('finale-tree', () => {
+      const c = new PixelCanvas(120, h + 4);
+      const place = { x: 60, base: h, h };
+      paintSpruce(c, seededRandom(610), place.x, place.base, h, 'near', 3);
+      paintDecorations(c, place, 91);
+      return c.toTexture();
+    })));
+    this.tree.position.set(x - 60, top);
+    // Uncovered from the ground up, as if it grew.
+    this.treeCover = add(new Graphics().rect(0, 0, 120, h + 4).fill(0xffffff));
+    this.tree.mask = this.treeCover;
+
+    const random = seededRandom(72);
+    this.lights = Array.from({ length: 64 }, (_, i) => {
+      const y = 10 + random() ** 0.7 * (h - 20);
+      const light = add(new Sprite(Texture.WHITE));
+      light.setSize(2);
+      light.tint = LIGHT_COLORS[i % 4];
+      light.position.set(Math.round(x + (random() * 2 - 1) * reach(h, y)), Math.round(top + y));
+      return { light, group: i % 4, height: 1 - y / h };
+    });
+
+    this.topStar = add(new Container());
+    this.topStar.position.set(x, top - 3);
+    this.topGlow = centred(cached('glow:44', () => glowTexture(44)), this.topStar);
+    this.topGlow.tint = 0xffd35a;
+    this.topRays = centred(rayTexture(), this.topStar);
+    centred(starTexture(), this.topStar);
+
+    const before = add(new Container());
+    const count = 14;
+    this.#dancers = Array.from({ length: count }, (_, i) => ({
+      santa: behind.addChild(new MiniSanta({
+        poses: ['up', 'kick'], every: 360, phase: i % 2, hop: 4, coat: ['red', 'red', 'green', 'red', 'grey', 'red', 'blue'][i % 7],
+      })),
+      behind, before, angle: (i / count) * Math.PI * 2,
+    }));
+    this.confetti = add(new Particles());
+    this.#animateFinale(0);
+  }
+
+  #animateFinale(ms) {
+    this.#finaleTime += ms;
+    const t = this.#finaleTime;
+    const { x, base, h } = TREE;
+    this.glory.visible = t >= FINALE.burst;
+    if (!this.glory.visible) return;
+
+    const grown = progress(t, FINALE.burst, FINALE.treeGrown) ** 0.7;
+    const cover = Math.round((h + 4) * grown);
+    this.treeCover.position.set(x - 60, base + 4 - cover);
+    this.treeCover.height = Math.max(1, cover);
+
+    const lit = progress(t, FINALE.treeGrown, FINALE.lightsLit);
+    const beat = Math.floor(t / 380) % 4;
+    for (const { light, group, height } of this.lights) {
+      light.visible = height < lit * 1.01;
+      light.alpha = lit === 1 && (group + beat) % 4 === 0 ? 0.25 : 1;
+    }
+    this.treeShine.alpha = 0.32 * lit + 0.04 * Math.sin(t / 300) * lit;
+
+    const swell = 1.5 + 1.2 * (1 - progress(t, FINALE.burst, FINALE.burst + 900));
+    this.topGlow.scale.set(swell);
+    this.topGlow.alpha = 0.75 + 0.15 * Math.sin(t / 260);
+    this.topRays.rotation = Math.floor(t / 500) % 2 ? Math.PI / 8 : 0;
+    this.topRays.scale.set(t < FINALE.burst + 900 ? 2 : 1);
+
+    // The dancers come in from both sides and join hands around the tree.
+    const here = progress(t, FINALE.burst + 500, FINALE.lightsLit);
+    const radius = 64 + 260 * (1 - here) ** 1.5;
+    for (const d of this.#dancers) {
+      d.angle += (ms / 1000) * 0.55;
+      const parent = Math.sin(d.angle) > 0 ? d.before : d.behind;
+      if (d.santa.parent !== parent) parent.addChild(d.santa);
+      d.santa.place(x + Math.cos(d.angle) * radius, base + 2 + Math.sin(d.angle) * 8);
+      d.santa.update(ms);
+    }
+    if (Math.random() < ms / 32) {
+      this.confetti.spawn({
+        x: Math.random() * this.sceneWidth, y: -4, vx: (Math.random() - 0.5) * 16, vy: 34 + Math.random() * 26, life: 5600,
+        color: [0xffd35a, 0xfff0a8, 0xff6a5c, 0x7fe08a][Math.floor(Math.random() * 4)], size: 1 + Math.floor(Math.random() * 2), gravity: 0,
+      });
+    }
+    this.confetti.update(ms);
+  }
+
+  /** What each line on the last level adds. */
+  #buildUp(ms) {
+    const step = this.#finaleStep;
+    const ease = (now, goal) => now + (goal - now) * Math.min(1, ms / 900);
+    this.dawn.alpha = ease(this.dawn.alpha, [0, 0.12, 0.24, 0.38, 0.55, 0.5][step]);
+    const size = ease(this.starRays.scale.x, 0.6 + step * 0.28);
+    this.starRays.scale.set(size);
+    this.starRays.alpha = ease(this.starRays.alpha, step > 0 ? 0.9 : 0);
+    this.starRays.rotation = Math.floor(this.time / 700) % 2 ? Math.PI / 8 : 0;
+    this.starGlow.scale.set(ease(this.starGlow.scale.x, 1 + step * 0.22));
+
+    this.#nextMeteor -= ms;
+    if (step >= 2 && this.#nextMeteor <= 0) {
+      this.#nextMeteor = (3200 / step) * (0.5 + Math.random());
+      this.meteors.meteor(60 + Math.random() * 440, Math.random() * 90);
+    }
+    this.meteors.update(ms);
+
+    if (step < 3) return;
+    for (const santa of this.latecomers) {
+      santa.visible = true;
+      santa.run = Math.min(1, santa.run + ms / 1800);
+      santa.place(santa.homeX + santa.side * 130 * (1 - santa.run), santa.homeY);
+      santa.update(ms);
+    }
   }
 
   paint(c, step) {
@@ -280,13 +447,17 @@ export class HolyNightScene extends Scene {
   }
 
   animate(ms, step) {
-    this.bell.rotation = Math.sin(this.time / 420) * 0.55;
+    this.bell.rotation = Math.sin(this.time / (420 - this.#finaleStep * 25)) * (0.55 + this.#finaleStep * 0.1);
     if (step >= 2) {
       this.starGlow.alpha = 0.65 + 0.15 * Math.sin(this.time / 500);
       this.halo.alpha = 0.5 + 0.08 * Math.sin(this.time / 350);
     }
     if (step >= 3) this.#updateHeavens();
-    if (step >= 4) this.#updateFinale(ms);
+    if (step >= 4) {
+      this.#updateEveryone(ms);
+      this.#buildUp(ms);
+      if (this.tree) this.#animateFinale(ms);
+    }
   }
 
   #updateHeavens() {
@@ -306,18 +477,24 @@ export class HolyNightScene extends Scene {
     }
   }
 
-  #updateFinale(ms) {
+  #updateEveryone(ms) {
     // Santa and Odin take turns crossing the sky.
     this.#flight += (ms * 40) / 1000;
     const lap = this.sceneWidth + 260;
     const x = Math.round(this.#flight % lap) - 60;
     const santasTurn = Math.floor(this.#flight / lap) % 2 === 0;
     const y = Math.round(112 - Math.sin(((x + 60) / lap) * Math.PI) * 50);
-    this.sleigh.visible = santasTurn;
-    this.odin.visible = !santasTurn;
+    const together = this.#finaleStep === LINES_PER_LEVEL;
+    this.sleigh.visible = santasTurn || together;
+    this.odin.visible = !santasTurn || together;
     const rider = santasTurn ? this.sleigh : this.odin;
+    const other = santasTurn ? this.odin : this.sleigh;
     rider.position.set(x, y);
     rider.update(ms);
+    if (together) { // half a sky apart
+      other.position.set(((x + 60 + lap / 2) % lap) - 60, 128);
+      other.update(ms);
+    }
 
     for (const faller of this.fallers) {
       faller.fallen += (faller.speed * ms) / 1000;

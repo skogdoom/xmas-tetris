@@ -51,7 +51,8 @@ Anyone on that network can then open it too, so stop the server when you are don
 ## Testing a level
 
 Add `?level=14` to the address to start on that level. Such runs are marked
-PRACTICE and never saved, and N skips to the next level. The running game is then available as `xtris.game`
+PRACTICE and never saved, and N skips to the next level. On level 24 N counts as one
+removed line instead, so `?level=24` and five presses show the finale. The running game is then available as `xtris.game`
 in the browser console.
 
 ## Publish on GitHub Pages
@@ -83,6 +84,7 @@ full addresses in `index.html`.
 - `src/render/scenes/` one animated scene per chapter of four levels
 - `src/levels.js` level names, lines per level and speed curve
 - `src/input.js` keyboard handling and key repeat
+- `src/finale.js` timing of the finale, shared by picture and sound
 - `src/fullscreen.js` full screen on and off
 - `src/touch.js` touch buttons and gestures
 - `src/render/layout.js` where everything goes on each kind of screen

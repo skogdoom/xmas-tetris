@@ -41,6 +41,7 @@ export class Band {
       this.bass(time, chord[0] - 12, half * beat * 0.9, 0.2);
       if (half < song.beatsPerBar) this.bass(at(half), chord[2] - 12, half * beat * 0.9, 0.15);
     }
+    if (parts.has('tower')) this.tower(time, chord[0], 0.16);
     if (parts.has('pluck')) {
       for (let i = 0; i < song.beatsPerBar; i++) {
         this.pluck(at(i), chord[[0, 2, 1, 2][i % 4]] + 12, 0.07);
@@ -78,6 +79,20 @@ export class Band {
     for (const [ratio, level, decay] of [[1, 0.7, 1.6], [0.5, 0.25, 1.9], [2, 0.3, 0.9], [2.76, 0.18, 0.5], [5.4, 0.08, 0.2]]) {
       this.#tone(t, 'sine', f * ratio, volume * level, 0.003, decay, 0.7);
     }
+  }
+
+  /** A great church bell, rich in tones that do not quite agree. */
+  tower(t, note, volume) {
+    const f = frequency(note);
+    for (const [ratio, level, decay] of [[0.5, 0.5, 5], [1, 0.6, 3.6], [1.19, 0.3, 2.8], [1.5, 0.22, 2], [2, 0.35, 2.2], [2.74, 0.16, 1.1], [4.1, 0.08, 0.5]]) {
+      this.#tone(t, 'sine', f * ratio, volume * level, 0.004, decay, 0.8);
+    }
+  }
+
+  /** A distant firework: a soft thud, then crackling. */
+  bang(t, volume) {
+    this.#noise(t, 0.35, volume, 'lowpass', 320, 0.6);
+    for (let i = 0; i < 7; i++) this.#noise(t + 0.18 + Math.random() * 0.6, 0.012, volume * 0.35, 'highpass', 4200, 0.8);
   }
 
   flute(t, note, length, volume) {

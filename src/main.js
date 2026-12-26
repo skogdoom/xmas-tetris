@@ -44,8 +44,10 @@ async function main() {
   const view = new View(app.stage);
   const pad = app.stage.addChild(new TouchPad());
   const audio = new Audio(records.muted);
+  view.fireworks.onBang = () => audio.effect({ type: 'firework' });
   let layout;
   let endedAt = 0;
+  let newBest = false;
   let leftFullScreenAt = -Infinity;
   let game;
   let screen; // 'title' | 'playing' | 'paused' | 'ended'
@@ -58,6 +60,11 @@ async function main() {
   const show = (next) => {
     screen = next;
     view.setOverlay(overlayFor(next), { title: next === 'title' });
+    view.finale.setPrompt(next !== 'ended' || game.phase !== 'won' ? [] : [
+      { text: `Score ${game.score}` },
+      ...(newBest ? [{ text: 'New best!', color: GOLD }] : []),
+      { text: layout.kind === 'desktop' ? 'Enter to play again' : 'Tap to play again', color: GOLD },
+    ]);
   };
 
   const overlayFor = (name) => {
@@ -91,11 +98,10 @@ async function main() {
       return [{ text: 'Paused', size: 2, gap: 16 }, { text: touch ? 'Tap to continue' : 'P to continue', color: GOLD }];
     }
     if (name === 'ended') {
-      const won = game.phase === 'won';
+      if (game.phase === 'won') return []; // the finale has its own text
       return [
-        ...(won
-          ? [{ text: 'Merry', size: 2, color: GOLD }, { text: 'X-mas!', size: 2, color: GOLD, gap: 16 }]
-          : [{ text: 'Game', size: 2, color: RED }, { text: 'over', size: 2, color: RED, gap: 16 }]),
+        { text: 'Game', size: 2, color: RED },
+        { text: 'over', size: 2, color: RED, gap: 16 },
         { text: `Level ${game.level}` },
         { text: `Score ${game.score}`, gap: 16 },
         { text: touch ? 'Tap to restart' : 'Enter to restart', color: GOLD },
@@ -106,12 +112,18 @@ async function main() {
 
   const endGame = () => {
     endedAt = performance.now();
+    newBest = !practice && game.score > records.highScore;
     if (!practice) {
       records.highScore = Math.max(records.highScore, game.score);
       records.highestLevel = Math.max(records.highestLevel, game.level);
       saveRecords(records);
     }
-    if (game.phase === 'over') audio.stopMusic();
+    if (game.phase === 'over') {
+      audio.stopMusic();
+    } else {
+      audio.celebrate();
+      view.showFinale(game);
+    }
     show('ended');
   };
 
@@ -121,13 +133,16 @@ async function main() {
     show(paused ? 'paused' : 'playing');
   };
 
+  // The finale plays up to its last picture before a new game can start.
+  const mayRestart = () => game.phase !== 'won' || view.finaleDone;
+
   const act = (action) => {
     if (action === 'mute') {
       records.muted = audio.toggleMute();
       saveRecords(records);
     } else if (action === 'fullscreen') {
       fullScreen.toggle();
-    } else if (action === 'confirm' && (screen === 'title' || screen === 'ended')) {
+    } else if (action === 'confirm' && (screen === 'title' || (screen === 'ended' && mayRestart()))) {
       newGame();
       audio.start();
       audio.playLevel(game.level);
@@ -222,10 +237,10 @@ async function main() {
         if (event.type === 'clear') view.showClear(event.rows);
         if (event.type === 'levelUp') {
           view.showLevel(event.level);
-          audio.playLevel(event.level);
         }
         if (event.type === 'over' || event.type === 'won') endGame();
       }
+      if (screen === 'playing') audio.playLevel(game.level, game.finaleStep);
     }
     view.update(game, {
       ms: screen === 'paused' ? 0 : deltaMS,

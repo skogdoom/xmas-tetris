@@ -1,5 +1,7 @@
 import { arrangementFor } from './arrangements.js';
 import { Band } from './band.js';
+import { FINALE } from '../finale.js';
+import { LEVEL_COUNT, LINES_PER_LEVEL } from '../levels.js';
 import { SONGS } from './songs.js';
 
 const LOOK_AHEAD_S = 0.25;
@@ -9,7 +11,8 @@ const MASTER = 0.8;
 /** Music and sound effects. Silent until start() is called from a key press. */
 export class Audio {
   #ctx = null;
-  #level = null;
+  #playing = null; // which level and step the music is for
+  #lastBang = 0;
   #arrangement = null;
   #bar = 0;
   #nextBarAt = 0;
@@ -50,24 +53,50 @@ export class Audio {
   }
 
   /** The same song carries on when only its parts change. */
-  playLevel(level) {
-    if (!this.#ctx || level === this.#level) return;
-    const arrangement = arrangementFor(level);
+  playLevel(level, finaleStep = 0) {
+    const wanted = `${level}:${finaleStep}`;
+    if (!this.#ctx || wanted === this.#playing) return;
+    const arrangement = arrangementFor(level, finaleStep);
     if (this.#arrangement?.song !== arrangement.song) {
       // A bar already scheduled is allowed to finish before the new song.
       this.#bar = 0;
       this.#nextBarAt = Math.max(this.#nextBarAt, this.#ctx.currentTime + 0.15);
     }
-    this.#level = level;
+    this.#playing = wanted;
     this.#arrangement = arrangement;
     this.wind.setTargetAtTime(arrangement.wind * 0.45, this.#ctx.currentTime, 0.8);
     this.musicGain.gain.cancelScheduledValues(this.#ctx.currentTime);
     this.musicGain.gain.setTargetAtTime(0.7, this.#ctx.currentTime, 0.05);
   }
 
+  /** The game is won: a hush and a rising roll, then everything at once. */
+  celebrate() {
+    if (!this.#ctx) return;
+    const now = this.#ctx.currentTime;
+    const hush = FINALE.burst / 1000;
+    this.stopMusic();
+    this.musicGain.gain.setValueAtTime(0.75, now + hush);
+    this.#playing = `${LEVEL_COUNT}:${LINES_PER_LEVEL}`;
+    this.#arrangement = arrangementFor(LEVEL_COUNT, LINES_PER_LEVEL);
+    this.#bar = 0;
+    this.#nextBarAt = now + hush;
+
+    const fx = this.effects;
+    const notes = [55, 60, 64, 67, 72, 76, 79, 84, 88, 91, 96];
+    // Ever closer together and louder, up to the burst.
+    for (let i = 0; i < 34; i++) {
+      const t = (i / 34) ** 0.65;
+      fx.sleigh(now + 0.15 + t * (hush - 0.2), 0.03 + t * 0.1);
+      if (i % 3 === 0) fx.box(now + 0.15 + t * (hush - 0.2), notes[Math.min(10, i / 3)], 0.3, 0.06 + t * 0.12);
+    }
+    fx.drum(now + hush, 0.7);
+    fx.bang(now + hush, 0.4);
+    for (const note of [60, 64, 67, 72]) fx.choir(now + hush, note, 2.4, 0.06);
+  }
+
   stopMusic() {
     if (!this.#ctx) return;
-    this.#level = null;
+    this.#playing = null;
     this.#arrangement = null;
     this.#nextBarAt = 0;
     this.musicGain.gain.setTargetAtTime(0, this.#ctx.currentTime, 0.15);
@@ -115,9 +144,10 @@ export class Audio {
         for (let i = 0; i < 8; i++) fx.sleigh(t + i * 0.09, 0.14);
         break;
       case 'over': run([64, 62, 60, 57, 52], 0.24, 0.24); break;
-      case 'won':
-        run([72, 76, 79, 84, 88, 91, 96, 91, 96], 0.13, 0.26);
-        for (const note of [60, 64, 67, 72]) fx.choir(t + 0.5, note, 2.2, 0.08);
+      case 'firework': // several may burst together, but need not all be heard
+        if (t - this.#lastBang < 0.14) break;
+        this.#lastBang = t;
+        fx.bang(t, 0.16 + Math.random() * 0.12);
         break;
       default:
     }

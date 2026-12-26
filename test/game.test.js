@@ -158,8 +158,20 @@ test('skipping a level lands at the start of the next one', () => {
   game.skipLevel();
   assert.equal(game.level, LEVEL_COUNT);
   assert.equal(game.linesLeftInLevel, 5);
-  game.skipLevel();
+});
+
+test('the last level counts up to the finale, one step a line', () => {
+  const game = new Game({ startLevel: LEVEL_COUNT });
+  const steps = [game.finaleStep];
+  for (let i = 0; i < 5; i++) {
+    assert.equal(game.phase, 'falling');
+    game.skipLevel();
+    steps.push(game.finaleStep);
+  }
+  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5]);
+  assert.equal(game.phase, 'won');
   assert.equal(game.level, LEVEL_COUNT);
+  assert.equal(new Game({ startLevel: LEVEL_COUNT - 1 }).finaleStep, 0);
 });
 
 test('hold swaps once per piece', () => {
