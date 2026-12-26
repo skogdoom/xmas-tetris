@@ -46,21 +46,21 @@ const ARM_DOWN = ['.KRK', 'KRRK', 'KRK.', 'KWK.', 'KGK.', '.K..'];
 const ARM_UP = ['.K...', 'KGK..', 'KWK..', 'KRRK.', '.KRRK', '..KRR'];
 
 /** Small Santa seen from the front. pose: 'down' | 'wave' | 'up' | 'kick' */
-export function miniSantaTexture(pose = 'down', coat = 'red') {
-  return cached(`mini:${pose}:${coat}`, () => {
-    const palette = { ...BASE, ...COATS[coat] };
-    const c = new PixelCanvas(23, 22);
-    const leftUp = pose === 'up' || pose === 'kick';
-    const rightUp = leftUp || pose === 'wave';
-    if (leftUp) c.stamp(ARM_UP, palette, 1, 8);
-    else c.stamp(ARM_DOWN, palette, 2, 13);
-    if (rightUp) c.stamp(mirrored(ARM_UP), palette, 17, 8);
-    else c.stamp(mirrored(ARM_DOWN), palette, 17, 13);
-    c.stamp(MINI, palette, 4, 1);
-    c.stamp(pose === 'kick' ? KICK : STAND, palette, 4, 19);
-    return c.toTexture();
-  });
+export function paintMiniSanta(pose = 'down', coat = 'red') {
+  const palette = { ...BASE, ...COATS[coat] };
+  const c = new PixelCanvas(23, 22);
+  const leftUp = pose === 'up' || pose === 'kick';
+  const rightUp = leftUp || pose === 'wave';
+  if (leftUp) c.stamp(ARM_UP, palette, 1, 8);
+  else c.stamp(ARM_DOWN, palette, 2, 13);
+  if (rightUp) c.stamp(mirrored(ARM_UP), palette, 17, 8);
+  else c.stamp(mirrored(ARM_DOWN), palette, 17, 13);
+  c.stamp(MINI, palette, 4, 1);
+  return c.stamp(pose === 'kick' ? KICK : STAND, palette, 4, 19);
 }
+
+export const miniSantaTexture = (pose = 'down', coat = 'red') =>
+  cached(`mini:${pose}:${coat}`, () => paintMiniSanta(pose, coat).toTexture());
 
 /** A small Santa that alternates between poses. Position is at his feet. */
 export class MiniSanta extends Sprite {

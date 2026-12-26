@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { images } from './images.js';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(project, process.argv[2] ?? '.') + sep;
@@ -14,6 +15,7 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
 };
 
 createServer(async (req, res) => {
@@ -21,7 +23,8 @@ createServer(async (req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
     const file = normalize(join(root, decodeURIComponent(pathname === '/' ? '/index.html' : pathname)));
     if (!file.startsWith(root) || file.includes(`${sep}.`)) throw new Error('outside root');
-    const body = await readFile(file);
+    // The icons are painted on request here, and saved as files by the build.
+    const body = images[file.slice(root.length)]?.() ?? await readFile(file);
     res.writeHead(200, {
       'Content-Type': types[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': 'no-store',

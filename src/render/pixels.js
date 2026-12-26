@@ -29,11 +29,18 @@ function pack(hex) {
 
 /** A picture painted one pixel at a time. Colours are '#rrggbb'. */
 export class PixelCanvas {
+  #image;
+
   constructor(width, height) {
     this.width = width;
     this.height = height;
-    this.image = new ImageData(width, height);
-    this.pixels = new Uint32Array(this.image.data.buffer);
+    this.pixels = new Uint32Array(width * height);
+  }
+
+  /** The same pixels for a browser canvas. Made on demand, so painting also works in Node. */
+  get image() {
+    this.#image ??= new ImageData(new Uint8ClampedArray(this.pixels.buffer), this.width, this.height);
+    return this.#image;
   }
 
   set(x, y, color) {
@@ -56,6 +63,18 @@ export class PixelCanvas {
         this.set(x + i, y + j, palette[char]);
       });
     });
+    return this;
+  }
+
+  /** Copies another picture on top, enlarged in whole steps. */
+  draw(other, x, y, scale = 1) {
+    for (let j = 0; j < other.height * scale; j++) {
+      for (let i = 0; i < other.width * scale; i++) {
+        const pixel = other.pixels[Math.floor(j / scale) * other.width + Math.floor(i / scale)];
+        const inside = x + i >= 0 && y + j >= 0 && x + i < this.width && y + j < this.height;
+        if (pixel && inside) this.pixels[(y + j) * this.width + x + i] = pixel;
+      }
+    }
     return this;
   }
 

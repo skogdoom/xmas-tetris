@@ -39,7 +39,7 @@ function paintTown(c) {
   row(234, 26, 50, '#3a3560', '#2d2950', '#ffcf6e', '#b4c4e4');
 }
 
-function paintDecorations(c, { x, base, h }, seed) {
+export function paintDecorations(c, { x, base, h }, seed) {
   const random = seededRandom(seed);
   const top = base - h;
   // Garlands hang in loops, each lower and wider than the last.

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { images } from './images.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
@@ -30,4 +31,6 @@ for (const folder of folders) {
   await cp(join(root, folder), join(dist, version, folder), { recursive: true });
 }
 await writeFile(join(dist, 'index.html'), html.replace(entry, `./${version}/src/main.js`));
-console.log(`Built dist/ with ${files.length + 1} files (${version})`);
+const pictures = Object.entries(images);
+for (const [name, paint] of pictures) await writeFile(join(dist, name), paint());
+console.log(`Built dist/ with ${files.length + 1 + pictures.length} files (${version})`);

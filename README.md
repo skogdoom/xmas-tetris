@@ -63,6 +63,13 @@ you start it by hand. `npm run preview` builds and shows the same files locally.
 
 To take the site down, open Settings > Pages and choose "Unpublish site".
 
+## Icons and link preview
+
+`tools/images.js` paints the tab and bookmark icons, the phone home screen icon
+and the picture shown when the address is shared. The build saves them in `dist/`.
+The preview only works from the published site. If the site moves, change the
+full addresses in `index.html`.
+
 ## Layout
 
 - `src/core/` game rules, no Pixi and no browser APIs

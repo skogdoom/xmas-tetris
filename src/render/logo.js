@@ -4,7 +4,7 @@ import { PixelCanvas } from './pixels.js';
 const MARGIN = 6;
 
 /** The title in candy-cane letters with snow on top. */
-export function logoTexture(text, scale = 6) {
+export function paintLogo(text, scale = 6) {
   const c = new PixelCanvas(
     text.length * (GLYPH_WIDTH + 1) * scale + MARGIN * 2,
     GLYPH_HEIGHT * scale + MARGIN * 2,
@@ -37,5 +37,7 @@ export function logoTexture(text, scale = 6) {
       }
     }
   }
-  return c.toTexture();
+  return c;
 }
+
+export const logoTexture = (text, scale) => paintLogo(text, scale).toTexture();
