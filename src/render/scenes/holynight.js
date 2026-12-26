@@ -6,6 +6,7 @@ import { LuciaFigure, MiniSanta, cached } from '../figures.js';
 import { SNOW_GROUND, paintGround, paintSky, paintSpruce, paintSpruceRow } from '../nature.js';
 import { Odin } from '../odin.js';
 import { PixelCanvas, dither, glowTexture, paintLimbs, seededRandom } from '../pixels.js';
+import { Parade } from '../parade.js';
 import { Sleigh } from '../reindeer.js';
 import { Scene } from './scene.js';
 import { LIGHT_COLORS, paintDecorations, rayTexture, reach, starTexture } from './tree.js';
@@ -162,7 +163,7 @@ const AURORA_COLORS = [0x4af0a0, 0x5ce0c8, 0x7aa8ff, 0xb07cff];
 
 /** Chapter 6, levels 21 to 24: church bells, the nativity, angels, and everyone at once. */
 export class HolyNightScene extends Scene {
-  #flight = 0;
+  #parade;
   #finaleStep = 0;
   #finaleTime = 0;
   #nextMeteor = 0;
@@ -460,7 +461,7 @@ export class HolyNightScene extends Scene {
   }
 
   onStep(step, previous) {
-    if (step >= 4 && previous < 4) this.#flight = 0;
+    if (step >= 4 && previous < 4) this.#parade = new Parade(this.sceneWidth);
   }
 
   animate(ms, step) {
@@ -495,23 +496,15 @@ export class HolyNightScene extends Scene {
   }
 
   #updateEveryone(ms) {
-    // Santa and Odin take turns crossing the sky.
-    this.#flight += (ms * 40) / 1000;
-    const lap = this.sceneWidth + 260;
-    const x = Math.round(this.#flight % lap) - 60;
-    const santasTurn = Math.floor(this.#flight / lap) % 2 === 0;
-    const y = Math.round(112 - Math.sin(((x + 60) / lap) * Math.PI) * 50);
-    const together = this.#finaleStep >= 5;
-    this.sleigh.visible = santasTurn || together;
-    this.odin.visible = !santasTurn || together;
-    const rider = santasTurn ? this.sleigh : this.odin;
-    const other = santasTurn ? this.odin : this.sleigh;
-    rider.position.set(x, y);
-    rider.update(ms);
-    if (together) { // half a sky apart
-      other.position.set(((x + 60 + lap / 2) % lap) - 60, 128);
-      other.update(ms);
-    }
+    this.#parade.together = this.#finaleStep >= 5;
+    this.#parade.update(ms);
+    this.#parade.positions.forEach((position, i) => {
+      const rider = [this.sleigh, this.odin][i];
+      rider.visible = position !== null;
+      if (!position) return;
+      rider.position.set(position.x, position.y);
+      rider.update(ms);
+    });
 
     for (const faller of this.fallers) {
       faller.fallen += (faller.speed * ms) / 1000;
