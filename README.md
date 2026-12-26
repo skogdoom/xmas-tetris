@@ -23,6 +23,7 @@ Then open http://localhost:8080. Run the tests with `npm test`.
 | C | Hold |
 | P or Esc | Pause |
 | M | Sound on/off |
+| F | Full screen on/off |
 | Enter | Start / play again |
 
 ## On a phone
@@ -38,6 +39,9 @@ Works upright and sideways. Use the buttons on the screen, or gestures anywhere 
 | Flick up, or tap the hold panel | Hold |
 
 Turning the phone during play pauses the game.
+
+There is a full screen button where the browser allows it. iPhones do not: there,
+use Share > Add to Home Screen and start the game from the icon.
 
 To try a local copy on a phone on the same Wi-Fi, run `HOST=0.0.0.0 npm start`
 (macOS and Linux) and open `http://<your computer's IP address>:8080` on the phone.
@@ -78,6 +82,7 @@ full addresses in `index.html`.
 - `src/render/scenes/` one animated scene per chapter of four levels
 - `src/levels.js` level names, lines per level and speed curve
 - `src/input.js` keyboard handling and key repeat
+- `src/fullscreen.js` full screen on and off
 - `src/touch.js` touch buttons and gestures
 - `src/render/layout.js` where everything goes on each kind of screen
 - `vendor/` a copy of Pixi 8.24.0

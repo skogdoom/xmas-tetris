@@ -13,9 +13,14 @@ const ICONS = {
   rotateLeft: mirrored(TURN),
   pause: ['##.##', '##.##', '##.##', '##.##', '##.##', '##.##'],
   play: ['#....', '###..', '#####', '#####', '###..', '#....'],
+  fullscreen: ['###.###', '#.....#', '#.....#', '.......', '#.....#', '#.....#', '###.###'],
+  window: ['..#.#..', '..#.#..', '###.###', '.......', '###.###', '..#.#..', '..#.#..'],
   mute: ['...#....', '..##..#.', '####...#', '####.#.#', '####...#', '..##..#.', '...#....'],
   silent: ['...#....', '..##....', '####.#.#', '####..#.', '####.#.#', '..##....', '...#....'],
 };
+
+// What a button shows while its setting is on.
+const OTHER = { pause: 'play', mute: 'silent', fullscreen: 'window' };
 
 function plateTexture(w, h, pressed) {
   const c = new PixelCanvas(w, h);
@@ -64,14 +69,17 @@ export class TouchPad extends Container {
     });
   }
 
-  update({ screen, muted }) {
+  update({ screen, muted, fullscreen }) {
     for (const { name, x, y, w, h, plate, icon, up, down } of this.#buttons) {
-      const system = name === 'mute' || name === 'pause';
+      const always = name === 'mute' || name === 'fullscreen';
+      const system = always || name === 'pause';
       const pressed = this.pressed.includes(name);
-      plate.visible = icon.visible = name === 'mute' || screen === 'playing' || screen === 'paused';
+      plate.visible = icon.visible = always || screen === 'playing' || screen === 'paused';
       plate.texture = pressed ? down : up;
       plate.alpha = pressed ? 0.9 : system ? 0.8 : 0.5;
-      const symbol = name === 'mute' && muted ? 'silent' : name === 'pause' && screen === 'paused' ? 'play' : name;
+      const swapped = (name === 'mute' && muted) || (name === 'pause' && screen === 'paused')
+        || (name === 'fullscreen' && fullscreen);
+      const symbol = swapped ? OTHER[name] : name;
       icon.texture = iconTexture(symbol);
       icon.position.set(x + Math.floor((w - icon.texture.width) / 2), y + Math.floor((h - icon.texture.height) / 2));
       icon.alpha = screen === 'paused' && !system ? 0.35 : 1;

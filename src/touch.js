@@ -5,7 +5,7 @@ const FLICK_DISTANCE = 22;
 const FLICK_MS = 280;
 const TAP_MS = 350;
 
-const ON_RELEASE = new Set(['pause', 'mute']);
+const ON_RELEASE = new Set(['pause', 'mute', 'fullscreen']);
 const SLIDING = new Set(['left', 'right']);
 
 /**

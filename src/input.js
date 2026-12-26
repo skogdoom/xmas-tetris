@@ -14,6 +14,7 @@ const KEYS = {
   Escape: 'pause',
   Enter: 'confirm',
   KeyM: 'mute',
+  KeyF: 'fullscreen',
   KeyN: 'nextLevel',
 };
 

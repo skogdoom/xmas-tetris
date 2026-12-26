@@ -12,10 +12,11 @@ const GAP = 4;
  * Picks a layout for a space measured in CSS pixels.
  * 'desktop' always shows the whole scene, scaled in whole device pixels.
  * 'landscape' and 'portrait' fill the screen and have touch buttons.
+ * fullscreen adds a button for it, where the browser allows that.
  */
-export function layoutFor({ cssWidth, cssHeight, dpr = 1, touch = false }) {
+export function layoutFor({ cssWidth, cssHeight, dpr = 1, touch = false, fullscreen = false }) {
   if (!touch) return desktop(cssWidth, cssHeight, dpr);
-  return cssWidth > cssHeight ? landscape(cssWidth, cssHeight) : portrait(cssWidth, cssHeight);
+  return cssWidth > cssHeight ? landscape(cssWidth, cssHeight, fullscreen) : portrait(cssWidth, cssHeight, fullscreen);
 }
 
 function desktop(cssWidth, cssHeight, dpr) {
@@ -42,7 +43,7 @@ function wide(width, height) {
   };
 }
 
-function landscape(cssWidth, cssHeight) {
+function landscape(cssWidth, cssHeight, fullscreen) {
   // Tall enough for the board, and wide enough for the panels and the buttons.
   const scale = Math.min(cssHeight / 264, cssWidth / 440);
   const width = Math.floor(cssWidth / scale);
@@ -59,12 +60,13 @@ function landscape(cssWidth, cssHeight) {
       ...clusters(width, height - 2 * size - GAP - 8, size, size),
       { name: 'pause', x: width - GAP - icon, y: 6, w: icon, h: icon },
       { name: 'mute', x: width - GAP * 2 - icon * 2, y: 6, w: icon, h: icon },
+      ...(fullscreen ? [{ name: 'fullscreen', x: GAP, y: 6, w: icon, h: icon }] : []),
     ],
   };
 }
 
 /** The board and one column of panels, with the scenery and buttons below. */
-function portrait(cssWidth, cssHeight) {
+function portrait(cssWidth, cssHeight, fullscreen) {
   const scale = Math.min(cssWidth / 190, cssHeight / 336);
   const width = Math.floor(cssWidth / scale);
   const height = Math.floor(cssHeight / scale);
@@ -74,6 +76,17 @@ function portrait(cssWidth, cssHeight) {
   const size = Math.min(44, Math.floor((width - GAP * 5) / 4));
   const rowH = Math.min(size, Math.floor((height - (y + BOARD_H + 4) - GAP * 3) / 2));
   const statsY = y + 150;
+  const row = { y: y + 220, h: 22 };
+  const icons = fullscreen
+    ? [
+      { name: 'pause', x: column - 4, w: 20, ...row },
+      { name: 'mute', x: column + 17, w: 22, ...row },
+      { name: 'fullscreen', x: column + 40, w: 20, ...row },
+    ]
+    : [
+      { name: 'pause', x: column - 2, w: 30, ...row },
+      { name: 'mute', x: column + 30, w: 30, ...row },
+    ];
   return {
     kind: 'portrait',
     scale,
@@ -89,8 +102,7 @@ function portrait(cssWidth, cssHeight) {
     title: { logoScale: 4, logoY: y + 22, panelY: y + 74, panelW: width - 8, panelH: 136 },
     buttons: [
       ...clusters(width, height - 2 * rowH - GAP * 2, size, rowH),
-      { name: 'pause', x: column - 2, y: y + 220, w: 30, h: 22 },
-      { name: 'mute', x: column + 30, y: y + 220, w: 30, h: 22 },
+      ...icons,
     ],
   };
 }

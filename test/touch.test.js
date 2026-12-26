@@ -15,23 +15,26 @@ const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h 
 
 test('on every phone all parts are on screen, apart, and big enough to touch', () => {
   for (const [name, [cssWidth, cssHeight]] of Object.entries(PHONES)) {
-    const l = layoutFor({ cssWidth, cssHeight, dpr: 3, touch: true });
-    assert.equal(l.kind, cssWidth > cssHeight ? 'landscape' : 'portrait', name);
-    const panels = [
-      { ...l.board, w: BOARD_W, h: BOARD_H, name: 'board' },
-      ...['hold', 'stats', 'next'].map((key) => ({ ...l[key], w: PANEL_W, name: key })),
-    ];
-    const parts = [...panels, ...l.buttons];
-    for (const p of parts) {
-      assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= l.width && p.y + p.h <= l.height, `${name}: ${p.name} on screen`);
+    for (const fullscreen of [false, true]) {
+      const l = layoutFor({ cssWidth, cssHeight, dpr: 3, touch: true, fullscreen });
+      assert.equal(l.buttons.some((b) => b.name === 'fullscreen'), fullscreen);
+      assert.equal(l.kind, cssWidth > cssHeight ? 'landscape' : 'portrait', name);
+      const panels = [
+        { ...l.board, w: BOARD_W, h: BOARD_H, name: 'board' },
+        ...['hold', 'stats', 'next'].map((key) => ({ ...l[key], w: PANEL_W, name: key })),
+      ];
+      const parts = [...panels, ...l.buttons];
+      for (const p of parts) {
+        assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= l.width && p.y + p.h <= l.height, `${name}: ${p.name} on screen`);
+      }
+      parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${name}: ${a.name} and ${b.name}`)));
+      for (const b of l.buttons) {
+        const min = ['pause', 'mute', 'fullscreen'].includes(b.name) ? 27 : 40;
+        assert.ok(Math.min(b.w, b.h) * l.scale >= min, `${name}: ${b.name} is ${Math.round(Math.min(b.w, b.h) * l.scale)}px`);
+        assert.equal(buttonAt(l, b.x + b.w / 2, b.y + b.h / 2), b.name);
+      }
+      assert.ok(isOnHold(l, l.hold.x + 5, l.hold.y + 5));
     }
-    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${name}: ${a.name} and ${b.name}`)));
-    for (const b of l.buttons) {
-      const min = ['pause', 'mute'].includes(b.name) ? 27 : 40;
-      assert.ok(Math.min(b.w, b.h) * l.scale >= min, `${name}: ${b.name} is ${Math.round(Math.min(b.w, b.h) * l.scale)}px`);
-      assert.equal(buttonAt(l, b.x + b.w / 2, b.y + b.h / 2), b.name);
-    }
-    assert.ok(isOnHold(l, l.hold.x + 5, l.hold.y + 5));
   }
 });
 

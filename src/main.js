@@ -2,6 +2,7 @@ import { Application, TextureSource } from '../vendor/pixi.min.mjs';
 import { Audio } from './audio/audio.js';
 import { Game } from './core/game.js';
 import { LEVEL_COUNT } from './levels.js';
+import { FullScreen } from './fullscreen.js';
 import { Input } from './input.js';
 import { loadRecords, saveRecords } from './storage.js';
 import { TouchControls } from './touch.js';
@@ -15,6 +16,8 @@ const DIM = 0x8c9ac4;
 const TITLE_LEVEL = 4;
 // After losing, a finger still busy with the last piece should not start a new game.
 const RESTART_GUARD_MS = 800;
+// Some browsers also pass on the Esc that left full screen. It should not undo the pause.
+const ESC_GUARD_MS = 300;
 
 /** ?level=14 starts there, for testing. Returns null when absent or invalid. */
 function practiceLevel() {
@@ -43,6 +46,7 @@ async function main() {
   const audio = new Audio(records.muted);
   let layout;
   let endedAt = 0;
+  let leftFullScreenAt = -Infinity;
   let game;
   let screen; // 'title' | 'playing' | 'paused' | 'ended'
 
@@ -76,7 +80,7 @@ async function main() {
         { text: 'Arrows  move and soft drop' },
         { text: 'Up/X  turn right    Z  turn left' },
         { text: 'Space  drop    C  hold    P  pause' },
-        { text: 'M  sound on/off', gap: 16 },
+        { text: fullScreen.available ? 'M  sound on/off    F  full screen' : 'M  sound on/off', gap: 16 },
         { text: 'Press Enter to start', color: GOLD, gap: 16 },
         practice
           ? { text: `Practice from level ${practice}   N  next level`, color: DIM }
@@ -121,6 +125,8 @@ async function main() {
     if (action === 'mute') {
       records.muted = audio.toggleMute();
       saveRecords(records);
+    } else if (action === 'fullscreen') {
+      fullScreen.toggle();
     } else if (action === 'confirm' && (screen === 'title' || screen === 'ended')) {
       newGame();
       audio.start();
@@ -129,6 +135,7 @@ async function main() {
       view.showLevel(game.level, true);
       show('playing');
     } else if (action === 'pause' && (screen === 'playing' || screen === 'paused')) {
+      if (screen === 'paused' && performance.now() - leftFullScreenAt < ESC_GUARD_MS) return;
       setPaused(screen === 'playing');
     } else if (screen === 'playing') {
       if (action === 'left') game.move(-1);
@@ -165,6 +172,10 @@ async function main() {
     touch.reset();
     if (screen === 'playing') setPaused(true);
   };
+  const fullScreen = new FullScreen(document, () => {
+    leftFullScreenAt = performance.now();
+    interrupt();
+  });
   addEventListener('blur', interrupt);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) interrupt();
@@ -181,6 +192,7 @@ async function main() {
       cssHeight: parseFloat(style.height),
       dpr: devicePixelRatio || 1,
       touch: usesTouch(),
+      fullscreen: fullScreen.available,
     });
     const turned = layout && layout.kind !== next.kind;
     layout = next;
@@ -222,7 +234,7 @@ async function main() {
       muted: audio.muted,
       hidePieces: screen === 'title' || screen === 'paused',
     });
-    pad.update({ screen, muted: audio.muted });
+    pad.update({ screen, muted: audio.muted, fullscreen: fullScreen.active });
   });
 }
 
