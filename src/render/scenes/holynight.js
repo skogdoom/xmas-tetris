@@ -270,11 +270,6 @@ export class HolyNightScene extends Scene {
       return Object.assign(angel, { homeX: x, homeY: y, index: i });
     });
 
-    this.chutes = this.fromStep(4, new Container());
-    this.fallers = [20, 62, 100, 318, 356, 386, 432, 468].map((x, i) => {
-      const faller = this.chutes.addChild(new ParachuteSanta(i));
-      return Object.assign(faller, { homeX: x, fallen: (i * 97) % 300, speed: 9 + (i % 3) * 3 });
-    });
     // More of Lucia's procession, who walk in behind the crowd.
     const choir = this.fromStep(4, new Container());
     this.singers = [10, 30, 82, 100, 360, 376, 428, 446].map((x, i) => {
@@ -299,6 +294,12 @@ export class HolyNightScene extends Scene {
       })), { homeX: x, homeY: 268 - (i % 2) * 3, side: x < 240 ? -1 : 1, run: 0 }));
     for (const santa of this.latecomers) santa.visible = false;
     this.glory = this.addChild(new Container());
+    // Nearest of all, so they come down in front of everyone on the ground.
+    this.chutes = this.fromStep(4, new Container());
+    this.fallers = [20, 62, 100, 318, 356, 386, 432, 468].map((x, i) => {
+      const faller = this.chutes.addChild(new ParachuteSanta(i));
+      return Object.assign(faller, { homeX: x, fallen: (i * 97) % 300, speed: 9 + (i % 3) * 3 });
+    });
     this.addSnow(60);
   }
 
