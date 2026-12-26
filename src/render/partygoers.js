@@ -75,13 +75,13 @@ const picture = (key, width, height, paint) => () => cached(key, () => {
   return c.toTexture();
 });
 
-export const mooseTexture = picture('moose', 62, 60, (c) => {
+export const mooseTexture = picture('moose', 62, 57, (c) => {
   const fur = ['#a87650', '#7a5040', '#543440'];
   const back = ['#7a5040', '#5a3a3c', '#402a34'];
   const horn = ['#f2dcb0', '#d9b988', '#a8845a'];
   const leg = ['#c9b088', '#a08a70', '#7a6858'];
-  paintLimbs(c, [[13, 38, 4, 14, 57, 1.6, back], [36, 38, 4, 37, 57, 1.6, back]]);
-  paintLimbs(c, [[9, 36, 5, 8, 47, 2.4, fur], [8, 47, 1.8, 9, 57, 1.8, leg], [32, 38, 5, 32, 47, 2.4, fur], [32, 47, 1.8, 32, 57, 1.8, leg],
+  paintLimbs(c, [[13, 38, 4, 14, 54, 1.6, back], [36, 38, 4, 37, 54, 1.6, back]]);
+  paintLimbs(c, [[9, 36, 5, 8, 47, 2.4, fur], [8, 47, 1.8, 9, 54, 1.8, leg], [32, 38, 5, 32, 47, 2.4, fur], [32, 47, 1.8, 32, 54, 1.8, leg],
     [12, 31, 8, 32, 29, 9.5, fur], [36, 25, 6, 43, 19, 4.6, fur], [43, 18, 4.6, 54, 24, 3.8, fur], [45, 26, 1.5, 46, 32, 1, back]]);
   // Antlers like open hands
   for (const [dx, dy] of [[0, 0], [9, -1]]) {

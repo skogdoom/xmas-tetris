@@ -236,16 +236,16 @@ export class NewYearScene extends Scene {
     });
     this.moose = this.addChild(new Sprite(mooseTexture()));
     this.moose.anchor.set(0.5, 1);
-    this.#comes(4, this.moose, { x: 146, y: 271, from: -200, ms: 5200 });
+    this.#comes(4, this.moose, { x: 146, y: 266, from: -200, ms: 5200 });
 
     // Everybody outside, in the back row.
-    [8, 58, 76, 118, 136, 326, 362, 378, 418, 434, 450, 474].forEach((x, i) =>
+    [8, 58, 76, 30, 94, 326, 362, 378, 418, 434, 450, 474].forEach((x, i) =>
       guest(22, x, 255, { coat: i, hair: i * 2, skin: i, scarf: ['#ffd35a', '#e23a42', '#fdf6ea'][i % 3], hat: i % 3 === 1 ? 'beanie' : 'party' }, { poses: i % 2 ? ['up', 'down'] : ['glass', 'down'], phase: i % 2, hop: 3 }));
     guest(0, 66, 260, { coat: 0, hair: 0, hat: 'beanie', scarf: '#ffd35a' }, { poses: ['down', 'down', 'right'], every: 900 });
     guest(0, 402, 260, { coat: 1, hair: 3, skin: 1, hat: 'beanie', scarf: '#8fc7ff' }, { poses: ['down', 'left', 'down'], every: 1100 });
     for (const [x, look] of [[84, { coat: 2, hair: 4 }], [386, { coat: 4, hair: 1 }], [424, { coat: 3, hair: 2, skin: 2 }]]) guest(1, x, 262, look, { poses: ['glass', 'glass', 'down'], every: 700, phase: x % 3 });
     this.sparklers = [[48, { coat: 5, hair: 2 }], [444, { coat: 0, hair: 1, skin: 2, scarf: '#ffd35a' }]].map(([x, look]) => guest(2, x, 264, look, { poses: ['right'], every: 500 }));
-    this.santas = [[14, 'red'], [372, 'red'], [470, 'grey'], [124, 'green']].map(([x, coat], i) =>
+    this.santas = [[14, 'red'], [372, 'red'], [470, 'grey'], [102, 'green']].map(([x, coat], i) =>
       this.addChild(new MiniSanta({ poses: ['down', 'wave'], every: 620, phase: i % 2, coat }).place(x, 266)));
 
     this.flatPack = this.addChild(new Sprite(flatPackTexture()));
@@ -410,7 +410,7 @@ export class NewYearScene extends Scene {
     const t = this.time / 1000;
     for (const person of this.#crowd) if (person.visible) person.update(ms);
     for (const santa of this.santas) santa.update(ms);
-    if (this.moose.visible) this.moose.y = 271 - (step >= 23 ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : Math.round(Math.max(0, Math.sin(t * 1.7))));
+    if (this.moose.visible) this.moose.y = 266 - (step >= 23 ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : Math.round(Math.max(0, Math.sin(t * 1.7))));
     for (const holder of this.sparklers) {
       if (!holder.visible || Math.random() > ms / 24) continue;
       const angle = Math.random() * Math.PI * 2;
