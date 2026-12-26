@@ -45,7 +45,7 @@ export const NEW_YEAR_SIGNS = [
   ['Cinnamon', 'bun wheel'], ['Swans in', 'hats'], ['Disco', 'quartet'], ['Same pro-', 'cedure...'],
   ['Disco', 'globe'], ['The royal', 'ship Vasa'], ['...sinks', 'again'], ['One more', 'bun'],
   ['Flat-pack', 'rockets'], ['A screw', 'missing'], ['Little', 'frogs'], ['Fermented', 'herring!'],
-  ['Three', 'crowns'], ['Flying', 'horses'], ['Vasa is', 'back up'], ['City hall', 'lasers'],
+  ['Three', 'crowns'], ['Flying', 'horses'], ['Whose is', 'that sub?'], ['City hall', 'lasers'],
   ['Fountains', 'of fire'], ['Everybody', 'outside'], ['Glasses', 'up!'], ['One last', 'line!'],
 ].map((lines, i) => [clock(i + 1), ...lines]);
 

@@ -260,9 +260,9 @@ export const vasaTexture = picture('vasa', 92, 88, (c) => {
     c.rect(x, y + 2, 10, 2, '#ffd62e');
     c.rect(x + 3, y, 2, 6, '#ffd62e');
   }
-  // Hull with a proud stern
+  // Hull with a proud stern, built in steps like a castle
   for (let x = 0; x < 84; x++) {
-    const top = Math.round(x < 26 ? 46 + (x / 26) ** 0.8 * 14 : 60 - Math.max(0, x - 60) * 0.18);
+    const top = Math.round(x < 14 ? 44 + x * 0.15 : x < 27 ? 51 + (x - 14) * 0.15 : 60 - Math.max(0, x - 60) * 0.18);
     const bottom = Math.round(80 - Math.max(0, x - 66) ** 1.35 * 0.32 - Math.max(0, 6 - x) * 1.2);
     for (let y = top; y < bottom; y++) {
       const line = (y - top) % 5 === 4;
@@ -274,9 +274,34 @@ export const vasaTexture = picture('vasa', 92, 88, (c) => {
       c.rect(x + 1, 68, 2, 2, K);
     }
   }
-  for (let y = 50; y < 68; y += 5) for (const x of [3, 8, 13]) c.rect(x, y, 3, 3, y === 50 && x > 5 ? '#ffcf5e' : LIT_STERN[(x + y) % 2]);
+  for (const [x, top, bottom] of [[13, 46, 52], [26, 53, 61]]) c.rect(x, top, 1, bottom - top, K);
+  for (const [y, columns] of [[49, 2], [56, 4], [63, 4]]) {
+    for (let i = 0; i < columns; i++) {
+      c.rect(2 + i * 6, y, 5, 5, '#4e2e2c');
+      c.rect(3 + i * 6, y + 1, 3, 3, LIT_STERN[(i + y) % 2]);
+    }
+  }
+  c.rect(2, 42, 1, 2, K); // the stern lantern
+  c.rect(1, 37, 3, 5, '#ffd35a');
+  c.rect(2, 38, 1, 3, '#fff6cf');
+  c.rect(1, 36, 3, 1, K);
   for (let i = 0; i < 12; i++) c.rect(80 + i, 58 - Math.round(i * 0.7), 1, 2, '#7a4a30');
   paintLimbs(c, [[82, 63, 1.6, 86, 62, 1.6, ['#ffe07a', '#ffd35a', '#c98a2c']]]);
+});
+
+/** Nobody knows whose it is, but it came dressed for the party. */
+export const submarineTexture = picture('submarine', 34, 34, (c) => {
+  const hull = ['#6c7a94', '#48546e', '#2c344c'];
+  paintLimbs(c, [[4, 30, 3, 30, 30, 3, hull]]);
+  for (let y = 17; y < 29; y++) c.rect(11, y, 13, 1, y === 17 ? hull[0] : hull[1]);
+  c.rect(11, 17, 2, 12, hull[0]);
+  c.rect(22, 18, 2, 11, hull[2]);
+  c.rect(14, 21, 3, 3, '#ffcf5e');
+  c.rect(19, 21, 2, 3, '#ffcf5e');
+  c.rect(17, 7, 2, 10, '#8c9ac4'); // periscope, looking at the party
+  c.rect(17, 6, 6, 3, '#8c9ac4');
+  c.rect(22, 6, 1, 3, '#c8f4ff');
+  c.stamp(PARTY_HAT, { ...BASE, b: '#e23a42' }, 15, 0);
 });
 
 export const ferryTexture = picture('ferry', 60, 26, (c) => {

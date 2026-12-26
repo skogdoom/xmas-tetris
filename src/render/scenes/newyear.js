@@ -7,7 +7,7 @@ import { MiniSanta, cached } from '../figures.js';
 import { SNOW_GROUND, paintGround, paintSky } from '../nature.js';
 import {
   DiscoRaft, Partygoer, bottleTexture, bunTexture, butlerTexture, ferryTexture, flatPackTexture, frogTexture, glassesTexture,
-  greatHorseTexture, metroTexture, mooseTexture, smallHorseTexture, swanTexture, tigerTexture, tinTexture, vasaTexture,
+  greatHorseTexture, metroTexture, mooseTexture, smallHorseTexture, submarineTexture, swanTexture, tigerTexture, tinTexture, vasaTexture,
 } from '../partygoers.js';
 import { PixelCanvas, glowTexture, seededRandom } from '../pixels.js';
 import {
@@ -22,7 +22,7 @@ const SPARK_GOLD = [0xffd35a, 0xfff0a8, 0xffffff];
 const HORSE = { x: 240, y: 122 };
 const VASA = { x: 48, y: 224 };
 const SINK_MS = 15000;
-const RAISE_MS = 6500;
+const SUB = { x: 17, y: 233, ms: 5000 };
 const BOX = { x: 319, y: 266 };
 const TIN = { x: 352, y: 267 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -37,6 +37,7 @@ export class NewYearScene extends Scene {
   #flashes = [];
   #crowd = [];
   #sunk = 0;
+  #surfaced = 0;
   #loop = null; // time since the rocket with a missing screw took off
   #waits = {};
 
@@ -92,16 +93,10 @@ export class NewYearScene extends Scene {
 
     this.vasa = this.addChild(new Container());
     this.vasa.addChild(new Sprite(vasaTexture())).position.set(-42, -70);
-    this.vasaLights = Array.from({ length: 22 }, (_, i) => {
-      const lamp = this.vasa.addChild(new Sprite(Texture.WHITE));
-      lamp.setSize(2);
-      const t = i / 21; // strung over the tops of the masts
-      const height = t < 0.27 ? 60 * (t / 0.27) : t < 0.5 ? 60 + 10 * ((t - 0.27) / 0.23) : t < 0.74 ? 70 - 10 * ((t - 0.5) / 0.24) : 60 * ((1 - t) / 0.26);
-      const sag = Math.sin(((t * 4) % 1) * Math.PI) * 5;
-      lamp.position.set(Math.round(-42 + t * 84), Math.round(-10 - Math.max(0, height - sag) + 5));
-      return lamp;
-    });
     this.#comes(10, this.vasa, { x: VASA.x, y: VASA.y, from: -120, ms: 5000 });
+    this.submarine = this.addChild(new Sprite(submarineTexture()));
+    this.submarine.anchor.set(0.5, 1);
+    this.#comes(19, this.submarine, { x: SUB.x, y: SUB.y + 40, ms: 1 });
 
     this.#addHorse();
     this.raft = this.addChild(new DiscoRaft());
@@ -388,10 +383,10 @@ export class NewYearScene extends Scene {
     this.raft.y = 229 + Math.round(Math.sin(t * 1.1));
     if (this.raft.visible) this.raft.update(ms);
 
-    // 1628 all over again. It took 333 years to get her up. Here it takes eight lines.
+    // 1628 all over again. It took 333 years to get her up, so nobody here will see it.
     if (step >= 10) {
-      const down = step >= 11 && step < 19 && this.vasa.x > VASA.x - 30;
-      this.#sunk = Math.max(0, Math.min(1, this.#sunk + (down ? ms / SINK_MS : step >= 19 ? -ms / RAISE_MS : 0)));
+      const down = step >= 11 && this.vasa.x > VASA.x - 30;
+      this.#sunk = Math.min(1, this.#sunk + (down ? ms / SINK_MS : 0));
       // First a gust makes her lean, then she hangs there, and then she goes. The mast tops stay above water.
       const lean = smooth(Math.min(1, this.#sunk / 0.25)) * 0.3 + smooth(progress(this.#sunk, 0.4, 0.75)) * 0.14 - smooth(progress(this.#sunk, 0.8, 1)) * 0.3;
       this.vasa.rotation = lean + Math.sin(t * 1.2) * 0.02;
@@ -399,10 +394,13 @@ export class NewYearScene extends Scene {
       if (this.#sunk > 0.05 && this.#sunk < 1 && Math.random() < ms / (this.#sunk < 0.4 ? 70 : 22)) {
         this.splash.spawn({ x: this.vasa.x - 34 + Math.random() * 74, y: 231, vx: (Math.random() - 0.5) * 24, vy: -20 - Math.random() * 40, life: 750, color: pick([0xffffff, 0xdff3ff, 0x8fc7ff]), size: 2 + Math.floor(Math.random() * 2), gravity: 70 });
       }
-      this.vasaLights.forEach((lamp, i) => {
-        lamp.visible = step >= 19;
-        lamp.tint = [0xffd35a, 0xff6a5c, 0x7fe08a, 0x8fc7ff][(i + Math.floor(t * 2)) % 4];
-      });
+    }
+    if (step >= 19) {
+      this.#surfaced = Math.min(1, this.#surfaced + ms / SUB.ms);
+      this.submarine.y = SUB.y + Math.round((1 - smooth(this.#surfaced)) * 40 + Math.sin(t * 1.4));
+      if (this.#surfaced < 0.9 && Math.random() < ms / 40) {
+        this.splash.spawn({ x: SUB.x - 14 + Math.random() * 28, y: 231, vx: (Math.random() - 0.5) * 16, vy: -16 - Math.random() * 28, life: 650, color: pick([0xffffff, 0xdff3ff, 0x8fc7ff]), size: 2, gravity: 70 });
+      }
     }
   }
 
