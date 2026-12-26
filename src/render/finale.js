@@ -4,7 +4,7 @@ import { HIDDEN_ROWS } from '../core/game.js';
 import { BLOCK } from './blocks.js';
 import { cached } from './figures.js';
 import { GLYPH_WIDTH, PixelText } from './font.js';
-import { logoTexture } from './logo.js';
+import { HALO, paintHalo, paintLogo } from './logo.js';
 import { glowTexture } from './pixels.js';
 
 const FLIGHT_MS = 1000;
@@ -45,6 +45,7 @@ export class Finale {
     this.gathered = this.sparkLayer.addChild(new Sprite(cached('glow:44', () => glowTexture(44))));
     this.gathered.anchor.set(0.5);
     this.gathered.tint = GOLD;
+    this.halos = this.front.addChild(new Container()); // behind every letter, not only their own
     this.greeting = this.front.addChild(new Container());
     this.prompt = this.front.addChild(new Container());
     this.flash = this.front.addChild(new Sprite(Texture.WHITE));
@@ -90,9 +91,9 @@ export class Finale {
     const { width, height, finale } = layout;
     this.dark.setSize(width, height);
     this.flash.setSize(width, height);
-    for (const { sprite } of this.#letters) {
-      sprite.texture.destroy(true);
+    for (const { sprite, halo } of this.#letters) {
       sprite.destroy();
+      halo.destroy();
     }
     this.#letters = [];
     const advance = (GLYPH_WIDTH + 1) * finale.scale;
@@ -100,9 +101,13 @@ export class Finale {
       const left = Math.round((width - line.length * advance + finale.scale) / 2) - 6;
       [...line].forEach((char, i) => {
         if (char === ' ') return;
-        const sprite = this.greeting.addChild(new Sprite(logoTexture(char, finale.scale)));
+        const key = `${char}:${finale.scale}`;
+        const picture = () => paintLogo(char, finale.scale);
+        const halo = this.halos.addChild(new Sprite(cached(`halo:${key}`, () => paintHalo(picture()).toTexture())));
+        const sprite = this.greeting.addChild(new Sprite(cached(`letter:${key}`, () => picture().toTexture())));
         sprite.position.set(left + i * advance, -80);
-        this.#letters.push({ sprite, y: finale.y + row * finale.scale * 10, landed: this.time > FINALE.prompt });
+        halo.x = sprite.x - HALO;
+        this.#letters.push({ sprite, halo, y: finale.y + row * finale.scale * 10, landed: this.time > FINALE.prompt });
       });
     });
     this.setPrompt(this.#lines);
@@ -175,6 +180,9 @@ export class Finale {
       letter.sprite.visible = t > 0;
       const wave = t === 1 ? Math.round(Math.sin(this.time / 420 - i * 0.6) * 1.5) : 0;
       letter.sprite.y = Math.round(-70 + (letter.y + 70) * bounce(t)) + wave;
+      letter.halo.visible = letter.sprite.visible;
+      letter.halo.y = letter.sprite.y - HALO;
+      letter.halo.alpha = 0.88 + 0.12 * Math.sin(this.time / 500 - i * 0.4);
       if (t >= 0.6 && !letter.landed) {
         letter.landed = true;
         const { x, y } = this.layout.world;
