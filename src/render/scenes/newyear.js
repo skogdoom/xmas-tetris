@@ -11,7 +11,7 @@ import {
 } from '../partygoers.js';
 import { PixelCanvas, glowTexture, seededRandom } from '../pixels.js';
 import {
-  CITY_HALL, CLOCK, GLOBE, QUAY_Y, RIDE, TRACK_Y, WATER_Y, paintCityHall, paintCrowns, paintGlobe, paintSkyline, paintWater,
+  CITY_HALL, CLOCK, GLOBE, GLOBE_FRAMES, QUAY_Y, RIDE, TRACK_Y, WATER_Y, paintCityHall, paintCrowns, paintGlobe, paintSkyline, paintWater,
 } from '../stockholm.js';
 import { rayTexture } from './tree.js';
 import { Scene } from './scene.js';
@@ -47,20 +47,23 @@ export class NewYearScene extends Scene {
       return c.toTexture();
     })));
 
-    this.rideCar = new Sprite(Texture.WHITE);
+    // The Globe is far away on the south side, so the old town stands in front of it.
+    this.beams = this.addChild(new Container());
+    this.globeGlow = this.#glow(44, 0xc0b0ff, 0.35, GLOBE.x, GLOBE.y);
+    this.globeGlow.scale.set(1.25);
+    this.globe = this.addChild(new Sprite());
+    this.globe.position.set(GLOBE.x - GLOBE.r, GLOBE.y - GLOBE.r - 8);
+    this.gondola = this.addChild(new Sprite(cached('gondola', () => new PixelCanvas(6, 6).stamp(
+      ['.KKKK.', 'KLLWWK', 'KLYYWK', 'KLYYLK', 'KLLLLK', '.KKKK.'], { K: '#55608c', L: '#8fc7ff', W: '#ffffff', Y: '#ffe07a' }).toTexture())));
+    this.gondola.anchor.set(0.5);
     picture('skyline', paintSkyline);
+    this.rideCar = this.addChild(new Sprite(Texture.WHITE));
     this.rideCar.tint = 0xff7ab8;
     this.rideCar.setSize(13, 4);
-    this.addChild(this.rideCar).x = RIDE.x - 6;
-    this.globeGlow = this.#glow(34, 0xb48cff, 0, GLOBE.x, GLOBE.y);
-    this.globeGlow.scale.set(1.4);
-    this.globe = this.addChild(new Sprite());
-    this.globe.anchor.set(0.5);
-    this.globe.position.set(GLOBE.x, GLOBE.y);
+    this.rideCar.x = RIDE.x - 6;
     this.#addClock();
     this.metro = this.addChild(new Sprite(metroTexture()));
     this.metro.position.set(-140, TRACK_Y - 12);
-    this.beams = this.addChild(new Container());
     picture('city-hall', paintCityHall);
     this.crownGlow = this.#glow(34, 0xffd35a, 0, CITY_HALL.x, CITY_HALL.top - 22);
     this.crownRays = this.addChild(new Sprite(rayTexture()));
@@ -69,7 +72,7 @@ export class NewYearScene extends Scene {
     this.crowns = this.addChild(new Sprite(cached('crowns', () => paintCrowns().toTexture())));
     this.crowns.position.set(CITY_HALL.x - 6, CITY_HALL.top - 27);
 
-    const lights = [[20, '#a8743c'], [CLOCK.x, '#d9b45a', 5], [128, '#8a5a40'], [170, '#a8743c'], [210, '#7a4a48', 4], [256, '#a8743c'], [297, '#b0884a', 6], [340, '#8a5a40'], [GLOBE.x, '#8c9ac4', 7], [416, '#c07a38', 5], [CITY_HALL.x, '#a24a3a', 9], [466, '#c07a38', 5]];
+    const lights = [[8, '#a8743c'], [CLOCK.x, '#d9b45a', 5], [128, '#8a5a40'], [170, '#a8743c'], [210, '#7a4a48', 4], [256, '#a8743c'], [297, '#b0884a', 6], [340, '#8a5a40'], [GLOBE.x, '#a9b4dc', 9], [416, '#c07a38', 5], [CITY_HALL.x, '#a24a3a', 9], [466, '#c07a38', 5]];
     picture('water', (w, h) => {
       const c = new PixelCanvas(w, h);
       paintWater(c, WATER_Y + 3, QUAY_Y + 4, lights);
@@ -336,12 +339,15 @@ export class NewYearScene extends Scene {
     this.rideCar.y = Math.round(RIDE.top + 2 + (1 - up) * (RIDE.h - 24));
 
     this.globe.texture = step >= 9
-      ? cached(`globe:${Math.floor(t * 3) % 22}`, () => paintGlobe(GLOBE.r, Math.floor(t * 3) % 22).toTexture())
+      ? cached(`globe:${Math.floor(t * 4) % GLOBE_FRAMES}`, () => paintGlobe(GLOBE.r, Math.floor(t * 4) % GLOBE_FRAMES).toTexture())
       : cached('globe:off', () => paintGlobe(GLOBE.r, null).toTexture());
-    this.globeGlow.alpha = step >= 9 ? 0.5 + 0.1 * Math.sin(t * 2) : 0;
+    this.globeGlow.alpha = step >= 9 ? 0.6 + 0.1 * Math.sin(t * 2) : 0.3;
+    // The glass ball that takes visitors up along the outside.
+    const lift = 0.35 + 0.42 * (1 + Math.sin(t / 5));
+    this.gondola.position.set(Math.round(GLOBE.x + Math.cos(lift) * (GLOBE.r + 2)), Math.round(GLOBE.y - Math.sin(lift) * (GLOBE.r + 2)));
     this.beams.visible = step >= 9;
     this.beams.rotation = t * 0.35;
-    this.beams.alpha = 0.13;
+    this.beams.alpha = 0.16;
 
     if (step >= 3 && !(this.trainAt > 0 && this.trainAt < 620)) {
       if (this.trainAt === undefined || this.#now('train', ms, 6000)) this.trainAt = 0.001;

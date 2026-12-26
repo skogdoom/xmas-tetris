@@ -4,8 +4,9 @@ export const WATER_Y = 206;
 export const QUAY_Y = 238;
 export const CLOCK = { x: 84, y: 139, r: 10 };
 export const CITY_HALL = { x: 440, top: 74 };
-export const GLOBE = { x: 393, y: 176, r: 21 };
-export const RIDE = { x: 52, top: 84, h: 112 };
+export const GLOBE = { x: 43, y: 167, r: 29 };
+export const GLOBE_FRAMES = 24;
+export const RIDE = { x: 393, top: 84, h: 112 };
 export const TRACK_Y = 197; // where the metro runs
 
 const LIT = ['#fff0a8', '#ffcf5e'];
@@ -83,11 +84,11 @@ export function paintSkyline(width, height) {
   c.rect(RIDE.x - 5, RIDE.top - 2, 11, 3, '#8c9ac4');
 
   // Riddarholmen church with its spire of cast iron.
-  wall(c, 13, base - 62, 15, 62, ['#a8483c', '#74303a']);
-  windows(c, random, 16, base - 54, 10, 30, { dx: 6, dy: 13, size: [3, 8] });
-  paintSpire(c, 20, base - 62, 14, 52, ['#7c88ae', '#55608c'], { open: true });
-  c.rect(20, base - 120, 1, 7, GOLD);
-  c.rect(18, base - 118, 5, 1, GOLD);
+  wall(c, 1, base - 62, 15, 62, ['#a8483c', '#74303a']);
+  windows(c, random, 4, base - 54, 10, 30, { dx: 6, dy: 13, size: [3, 8] });
+  paintSpire(c, 8, base - 62, 14, 52, ['#7c88ae', '#55608c'], { open: true });
+  c.rect(8, base - 120, 1, 7, GOLD);
+  c.rect(6, base - 118, 5, 1, GOLD);
 
   // The cathedral, whose clock everybody is watching.
   wall(c, CLOCK.x - 14, base - 82, 28, 82, ['#d2a04a', '#9a6c34']);
@@ -116,8 +117,7 @@ export function paintSkyline(width, height) {
   c.rect(297, base - 83, 1, 7, GOLD);
 
   paintOldTown(c, random, 100, 372, base);
-  paintOldTown(c, random, 0, 13, base);
-  paintOldTown(c, random, 30, 70, base);
+  paintOldTown(c, random, 16, 66, base);
   paintBridge(c, base);
   return c;
 }
@@ -200,26 +200,41 @@ export function paintWater(c, from, to, lights = []) {
   }
 }
 
-/** A big mirror ball, or just the white arena when it is not lit. */
+/**
+ * The Globe, the great white arena that rises over the roofs. Rows of panels run around it,
+ * with a ring of small windows below a flat cap. frame: null, or how far the party lights have swept, of GLOBE_FRAMES.
+ */
 export function paintGlobe(r, frame) {
-  const c = new PixelCanvas(r * 2 + 1, r * 2 + 1);
-  const colors = ['#ff7ab8', '#7ad0ff', '#ffe07a', '#b48cff', '#ffffff', '#8cf0b0'];
-  for (let y = -r; y <= r; y++) {
-    for (let x = -r; x <= r; x++) {
-      const d = Math.hypot(x, y);
-      if (d > r + 0.3) continue;
-      const shade = (x * 0.6 + y) / r;
-      let color = dither(x + r, y + r, 0.35 + shade * 0.5) ? '#8f9fd6' : '#dfe6ff';
-      if (frame !== null) {
-        const row = Math.floor((Math.asin(Math.max(-1, Math.min(1, y / r))) + 1.6) * 4.2);
-        const around = Math.sqrt(Math.max(1, r * r - y * y));
-        const column = Math.floor((Math.asin(Math.max(-1, Math.min(1, x / around))) + 1.6) * 3.4 + frame * 0.5);
-        const pick = (row * 7 + column * 5 + Math.floor(frame / 2)) % 11;
-        color = pick < 6 ? colors[pick] : shade > 0.2 ? '#55608c' : '#a9b4dc';
-      } else if (y % 7 === 0 || Math.abs(Math.round(x / Math.sqrt(Math.max(0.05, 1 - (y / r) ** 2)))) % 9 === 8) color = '#7c88ae';
-      if (d > r - 0.8) color = '#55608c';
-      c.set(x + r, y + r, color);
+  const c = new PixelCanvas(r * 2 + 1, r * 2 + 9);
+  const middle = r + 8;
+  const lights = [['#ff9acb', '#d85c9c'], ['#8fdcff', '#4a9ad8'], ['#ffe58a', '#dca840'], ['#c9a6ff', '#8a66d0']];
+  for (let y = -r + 2; y <= r; y++) {
+    const around = Math.sqrt(r * r - y * y);
+    const latitude = Math.asin(-y / r);
+    for (let x = -Math.round(around); x <= Math.round(around); x++) {
+      const longitude = Math.asin(Math.max(-1, Math.min(1, x / (around + 0.01))));
+      const shade = (x * 0.75 + y * 0.55) / r;
+      const dark = dither(x + r, y + r, 0.12 + shade * 0.75);
+      const column = Math.floor(longitude / 0.3 + 100);
+      const row = Math.floor(latitude / 0.2 + 100);
+      const seam = Math.floor((longitude + 1 / r / Math.max(0.3, Math.cos(longitude))) / 0.3 + 100) !== column
+        || Math.floor((latitude + 1 / around) / 0.2 + 100) !== row;
+      let [light, shadow] = ['#fbf8f4', '#c9cbe2'];
+      if (frame !== null) { // wide bands of colour that melt into each other as they sweep round
+        const at = longitude * 0.8 + latitude * 0.4 + 8 + frame / 6;
+        const melted = Math.max(0, (at % 1) - 0.55) / 0.45;
+        [light, shadow] = lights[(Math.floor(at) + (dither(x + r + 1, y + r + 2, melted) ? 1 : 0)) % 4];
+      }
+      let color = dark ? shadow : light;
+      if (seam && Math.abs(x) < around - 1) color = frame !== null ? shadow : dark ? '#aeb2d0' : '#dcdcea';
+      if (Math.abs(latitude - 1.08) < 0.035 && (x + 100) % 3 < 2) color = '#4a4f78'; // windows
+      if (Math.abs(x) >= around - 0.6) color = '#8f95bc';
+      c.set(r + x, middle + y, color);
     }
   }
+  const cap = Math.round(Math.sqrt(r * r - (r - 2) ** 2));
+  c.rect(r - cap, middle - r + 1, cap * 2 + 1, 1, '#8f95bc');
+  c.rect(r - cap + 2, middle - r, cap * 2 - 3, 1, '#eef5ff');
+  c.rect(r, middle - r - 7, 1, 7, '#8c9ac4');
   return c;
 }
