@@ -9,5 +9,8 @@
     "test": "node --test",
     "build": "node tools/build.js",
     "preview": "npm run build && node tools/serve.js dist"
+  },
+  "dependencies": {
+    "pixi.js": "8.24.0"
   }
 }

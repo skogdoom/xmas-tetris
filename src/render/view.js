@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from '../../vendor/pixi.min.mjs';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { COLS, VISIBLE_ROWS, HIDDEN_ROWS } from '../core/game.js';
 import { SHAPES } from '../core/pieces.js';
 import { LEVEL_COUNT, LEVEL_NAMES } from '../levels.js';

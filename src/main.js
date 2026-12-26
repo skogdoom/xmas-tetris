@@ -1,4 +1,4 @@
-import { Application, TextureSource } from '../vendor/pixi.min.mjs';
+import { Application, TextureSource } from 'pixi.js';
 import { Audio } from './audio/audio.js';
 import { Game } from './core/game.js';
 import { LEVEL_COUNT } from './levels.js';

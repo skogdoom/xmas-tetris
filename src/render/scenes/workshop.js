@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 import { Fire, MiniSanta, cached } from '../figures.js';
 import { PixelCanvas, dither, glowTexture, seededRandom } from '../pixels.js';
 import { reindeerTexture } from '../reindeer.js';

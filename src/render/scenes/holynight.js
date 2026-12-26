@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 import { LuciaFigure, MiniSanta, cached } from '../figures.js';
 import { SNOW_GROUND, paintGround, paintSky, paintSpruce, paintSpruceRow } from '../nature.js';
 import { Odin } from '../odin.js';

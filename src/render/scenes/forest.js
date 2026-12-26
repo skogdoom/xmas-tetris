@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 import {
   paintGround, paintHills, paintMoon, paintSky, paintSpruce, paintSpruceRow,
 } from '../nature.js';

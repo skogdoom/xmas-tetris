@@ -1,4 +1,4 @@
-import { Sprite } from '../../../vendor/pixi.min.mjs';
+import { Sprite } from 'pixi.js';
 import { Fire, MiniSanta, Rising, cached } from '../figures.js';
 import {
   SNOW_GROUND, paintGround, paintHills, paintMoon, paintSky, paintSpruceRow,

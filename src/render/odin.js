@@ -1,4 +1,4 @@
-import { Container, Sprite } from '../../vendor/pixi.min.mjs';
+import { Container, Sprite } from 'pixi.js';
 import { cached } from './figures.js';
 import { PixelCanvas, glowTexture, paintLimbs } from './pixels.js';
 

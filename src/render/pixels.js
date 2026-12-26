@@ -1,4 +1,4 @@
-import { Texture } from '../../vendor/pixi.min.mjs';
+import { Texture } from 'pixi.js';
 
 /** Repeatable random numbers, so a scene looks the same every time it is painted. */
 export function seededRandom(seed) {

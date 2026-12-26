@@ -1,4 +1,4 @@
-import { Container, Sprite } from '../../../vendor/pixi.min.mjs';
+import { Container, Sprite } from 'pixi.js';
 import { paintCottage, paintLamp } from '../buildings.js';
 import { LuciaFigure, MiniSanta, Rising, cached } from '../figures.js';
 import {

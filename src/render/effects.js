@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 
 /** Short-lived specks with gravity: snow from cleared lines, and fireworks. */
 export class Particles extends Container {

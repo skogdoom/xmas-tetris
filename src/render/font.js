@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 
 export const GLYPH_WIDTH = 5;
 export const GLYPH_HEIGHT = 7;

@@ -1,4 +1,4 @@
-import { Container } from '../../vendor/pixi.min.mjs';
+import { Container } from 'pixi.js';
 import { chapterOf } from '../levels.js';
 import { ForestScene } from './scenes/forest.js';
 import { HolyNightScene } from './scenes/holynight.js';

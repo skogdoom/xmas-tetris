@@ -1,4 +1,4 @@
-import { Container, Sprite } from '../../vendor/pixi.min.mjs';
+import { Container, Sprite } from 'pixi.js';
 import { PixelCanvas, glowTexture } from './pixels.js';
 
 const PALETTE = {

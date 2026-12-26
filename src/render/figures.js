@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from '../../vendor/pixi.min.mjs';
+import { Container, Sprite, Texture } from 'pixi.js';
 import { PixelCanvas, mirrored, glowTexture } from './pixels.js';
 
 const BASE = {

@@ -45,6 +45,8 @@
 </head>
 <body>
 <div id="game"></div>
+<!-- Tells the browser where pixi.js is. The build changes the address. -->
+<script type="importmap">{ "imports": { "pixi.js": "./node_modules/pixi.js/dist/pixi.min.mjs" } }</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
