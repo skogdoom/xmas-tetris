@@ -1,7 +1,7 @@
 export const LEVEL_COUNT = 24;
 export const LINES_PER_LEVEL = 5;
 export const LAST_LEVEL_LINES = 10; // the last level is longer, to build up to the finale
-export const SECRET_LEVEL = 31; // New Year's Eve, reached only by asking for it in the address
+export const SECRET_LEVEL = 31; // New Year's Eve, played on that day or by asking for it in the address
 export const SECRET_LEVEL_LINES = 25; // one for each minute from 23:35 to midnight
 
 const SLOWEST_MS = 1000;
@@ -17,6 +17,9 @@ export const linesToFinish = (level) => (level - 1) * LINES_PER_LEVEL + (finaleL
 /** Whether a game can be started on this level. */
 export const isLevel = (level) =>
   level === SECRET_LEVEL || (Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT);
+
+/** Where a game starts on this day, in the player's own time zone: on 31 December it is New Year's Eve. */
+export const firstLevel = (now = new Date()) => (now.getMonth() === 11 && now.getDate() === 31 ? SECRET_LEVEL : 1);
 
 /**
  * Milliseconds per row. Every level is faster than the last by the same ratio.

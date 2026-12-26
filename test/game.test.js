@@ -5,6 +5,7 @@ import { PIECE_TYPES, SHAPES, kicks } from '../src/core/pieces.js';
 import {
   Game, COLS, ROWS, HIDDEN_ROWS, LOCK_DELAY_MS, MAX_LOCK_RESETS, CLEAR_MS,
 } from '../src/core/game.js';
+import { firstLevel } from '../src/levels.js';
 import { FINALE_SIGNS, NEW_YEAR_SIGNS, newYear } from '../src/finale.js';
 import { LAST_LEVEL_LINES, LEVEL_COUNT, SECRET_LEVEL, SECRET_LEVEL_LINES, gravityMs } from '../src/levels.js';
 
@@ -258,4 +259,16 @@ test('each minute before midnight has a sign that fits', () => {
 test('the greeting is for the right year on both sides of midnight', () => {
   assert.equal(newYear(new Date(2026, 11, 31, 23, 59)), 2027);
   assert.equal(newYear(new Date(2027, 0, 1, 0, 1)), 2027);
+});
+
+test('a game starts with the New Year level on 31 December only', () => {
+  for (let day = 1; day <= 366; day++) {
+    const date = new Date(2028, 0, day, day % 24, 59);
+    const isEve = date.getMonth() === 11 && date.getDate() === 31;
+    assert.equal(firstLevel(date), isEve ? SECRET_LEVEL : 1, String(date));
+  }
+  assert.equal(firstLevel(new Date(2026, 11, 31, 0, 0, 0)), SECRET_LEVEL);
+  assert.equal(firstLevel(new Date(2026, 11, 31, 23, 59, 59)), SECRET_LEVEL);
+  assert.equal(firstLevel(new Date(2027, 0, 1, 0, 0, 0)), 1);
+  assert.equal(firstLevel(new Date(2027, 0, 31, 12)), 1);
 });

@@ -1,7 +1,7 @@
 import { Application, TextureSource } from 'pixi.js';
 import { Audio } from './audio/audio.js';
 import { Game } from './core/game.js';
-import { SECRET_LEVEL, isLevel } from './levels.js';
+import { SECRET_LEVEL, firstLevel, isLevel } from './levels.js';
 import { FullScreen } from './fullscreen.js';
 import { Input } from './input.js';
 import { loadRecords, saveRecords } from './storage.js';
@@ -53,9 +53,13 @@ async function main() {
   let screen; // 'title' | 'playing' | 'paused' | 'ended'
 
   const newGame = () => {
-    game = new Game({ startLevel: practice ?? 1 });
+    game = new Game({ startLevel: practice ?? firstLevel() });
     if (practice) globalThis.xtris = { game };
   };
+
+  const isNewYearsEve = () => game.level === SECRET_LEVEL;
+  // Points on New Year's Eve are worth far more, so they would spoil the record of the ordinary game.
+  const counts = () => !practice && !isNewYearsEve();
 
   const show = (next) => {
     screen = next;
@@ -70,6 +74,7 @@ async function main() {
   const overlayFor = (name) => {
     const touch = layout.kind !== 'desktop';
     const start = practice === SECRET_LEVEL ? 'Secret: 31 December' : `Practice from level ${practice}`;
+    const best = isNewYearsEve() ? "Tonight: New Year's Eve" : `Best ${records.highScore}   Level ${records.highestLevel}`;
     if (name === 'title' && touch) {
       return [
         { text: 'Drag  move' },
@@ -80,7 +85,7 @@ async function main() {
         { text: 'Tap to start', color: GOLD, gap: 14 },
         practice
           ? { text: start, color: DIM }
-          : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
+          : { text: best, color: DIM },
       ];
     }
     if (name === 'title') {
@@ -92,7 +97,7 @@ async function main() {
         { text: 'Press Enter to start', color: GOLD, gap: 16 },
         practice
           ? { text: `${start}   N  next ${practice === SECRET_LEVEL ? 'minute' : 'level'}`, color: DIM }
-          : { text: `Best ${records.highScore}   Level ${records.highestLevel}`, color: DIM },
+          : { text: best, color: DIM },
       ];
     }
     if (name === 'paused') {
@@ -113,8 +118,8 @@ async function main() {
 
   const endGame = () => {
     endedAt = performance.now();
-    newBest = !practice && game.score > records.highScore;
-    if (!practice) {
+    newBest = counts() && game.score > records.highScore;
+    if (counts()) {
       records.highScore = Math.max(records.highScore, game.score);
       records.highestLevel = Math.max(records.highestLevel, game.level);
       saveRecords(records);
@@ -225,7 +230,7 @@ async function main() {
   applyLayout();
   new ResizeObserver(() => applyLayout()).observe(frame);
   newGame();
-  view.showTitle(practice ?? TITLE_LEVEL);
+  view.showTitle(practice ?? (isNewYearsEve() ? SECRET_LEVEL : TITLE_LEVEL));
   show('title');
 
   app.ticker.add(({ deltaMS }) => {
