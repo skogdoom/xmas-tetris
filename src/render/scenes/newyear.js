@@ -20,7 +20,9 @@ const SKY = ['#050a26', '#0a1238', '#13204f', '#223468', '#3a4a80', '#6a5a80'];
 const FRONT_WATER_Y = 230; // what floats or sinks does it behind this
 const SPARK_GOLD = [0xffd35a, 0xfff0a8, 0xffffff];
 const HORSE = { x: 240, y: 122 };
-const VASA = { x: 50, y: 226 };
+const VASA = { x: 48, y: 224 };
+const SINK_MS = 15000;
+const RAISE_MS = 6500;
 const BOX = { x: 319, y: 266 };
 const TIN = { x: 352, y: 267 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -226,7 +228,7 @@ export class NewYearScene extends Scene {
       wheel.bun.anchor.set(0.5);
       return this.#comes(step, wheel, { x, y, from: 0, ms: 1 });
     });
-    this.bottles = [[168, -0.2], [312, 0.2]].map(([x, lean]) => {
+    this.bottles = [[180, -0.2], [312, 0.2]].map(([x, lean]) => {
       const bottle = this.addChild(new Sprite(bottleTexture(false)));
       bottle.anchor.set(0.5, 1);
       bottle.rotation = lean;
@@ -234,7 +236,7 @@ export class NewYearScene extends Scene {
     });
     this.moose = this.addChild(new Sprite(mooseTexture()));
     this.moose.anchor.set(0.5, 1);
-    this.#comes(4, this.moose, { x: 32, y: 261, from: -100, ms: 3600 });
+    this.#comes(4, this.moose, { x: 146, y: 271, from: -200, ms: 5200 });
 
     // Everybody outside, in the back row.
     [8, 58, 76, 118, 136, 326, 362, 378, 418, 434, 450, 474].forEach((x, i) =>
@@ -261,7 +263,7 @@ export class NewYearScene extends Scene {
     this.butler.figure.anchor.set(0.35, 1);
     this.drinks = this.dinner.addChild(new Sprite(glassesTexture()));
     this.drinks.anchor.set(0.5, 1);
-    this.#comes(8, this.dinner, { x: 142, y: 268, ms: 1 });
+    this.#comes(8, this.dinner, { x: 46, y: 269, ms: 1 });
 
     this.frogs = Array.from({ length: 6 }, (_, i) => {
       const frog = this.addChild(new Sprite(frogTexture(false)));
@@ -389,12 +391,13 @@ export class NewYearScene extends Scene {
     // 1628 all over again. It took 333 years to get her up. Here it takes eight lines.
     if (step >= 10) {
       const down = step >= 11 && step < 19 && this.vasa.x > VASA.x - 30;
-      this.#sunk = Math.max(0, Math.min(1, this.#sunk + (down ? ms : step >= 19 ? -ms : 0) / 4200));
-      const s = smooth(this.#sunk);
-      this.vasa.rotation = Math.min(1, s * 1.6) * 0.42 + Math.sin(t * 1.2) * 0.02;
-      this.vasa.y = VASA.y + Math.round(s * 92);
-      if (this.#sunk > 0.1 && this.#sunk < 1 && Math.random() < ms / 50) {
-        this.splash.spawn({ x: this.vasa.x - 30 + Math.random() * 66, y: 232, vx: (Math.random() - 0.5) * 14, vy: -14 - Math.random() * 26, life: 600, color: pick([0xdff3ff, 0x8fc7ff]), size: 2, gravity: 50 });
+      this.#sunk = Math.max(0, Math.min(1, this.#sunk + (down ? ms / SINK_MS : step >= 19 ? -ms / RAISE_MS : 0)));
+      // First a gust makes her lean, then she hangs there, and then she goes. The mast tops stay above water.
+      const lean = smooth(Math.min(1, this.#sunk / 0.25)) * 0.3 + smooth(progress(this.#sunk, 0.4, 0.75)) * 0.14 - smooth(progress(this.#sunk, 0.8, 1)) * 0.3;
+      this.vasa.rotation = lean + Math.sin(t * 1.2) * 0.02;
+      this.vasa.y = VASA.y + Math.round(smooth(Math.min(1, this.#sunk / 0.25)) * 5 + smooth(progress(this.#sunk, 0.4, 1)) * 48);
+      if (this.#sunk > 0.05 && this.#sunk < 1 && Math.random() < ms / (this.#sunk < 0.4 ? 70 : 22)) {
+        this.splash.spawn({ x: this.vasa.x - 34 + Math.random() * 74, y: 231, vx: (Math.random() - 0.5) * 24, vy: -20 - Math.random() * 40, life: 750, color: pick([0xffffff, 0xdff3ff, 0x8fc7ff]), size: 2 + Math.floor(Math.random() * 2), gravity: 70 });
       }
       this.vasaLights.forEach((lamp, i) => {
         lamp.visible = step >= 19;
@@ -407,7 +410,7 @@ export class NewYearScene extends Scene {
     const t = this.time / 1000;
     for (const person of this.#crowd) if (person.visible) person.update(ms);
     for (const santa of this.santas) santa.update(ms);
-    if (this.moose.visible) this.moose.y = 261 - (step >= 23 ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : Math.round(Math.max(0, Math.sin(t * 1.7))));
+    if (this.moose.visible) this.moose.y = 271 - (step >= 23 ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : Math.round(Math.max(0, Math.sin(t * 1.7))));
     for (const holder of this.sparklers) {
       if (!holder.visible || Math.random() > ms / 24) continue;
       const angle = Math.random() * Math.PI * 2;

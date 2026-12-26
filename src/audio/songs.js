@@ -69,14 +69,36 @@ const SOURCES = {
       | C4 C5:2 A4 | G4:1.5 F4:.5 E4 F4 | E4:2 D4:2 | C4:4 | -:4`,
     chords: 'C C G C F G C C C C C C C G G F C G C C',
   },
-  // Auld Lang Syne (Scottish, 1700s). The upbeat to the first bar is at the end of the last one.
-  auld: {
+  // Äppelbo gånglåt, a walking tune from Dalarna, after Ärtbergs-Kalle (1800s). The upbeat is at the end.
+  appelbo: {
+    beatsPerBar: 2,
+    melody: `G4:.5 G4:.25 D4:.25 G4:.5 B4:.5 | D5 D5:.5 B4:.25 C5:.25 | D5:.5 B4:.25 C5:.25 D5:.5 D5:.25 E5:.25 | C5:.25 D5:.25 C5:.25 B4:.25 A4:.5 A4:.25 B4:.25
+      | C5:.5 C5:.25 D5:.25 E5:.5 D5:.25 C5:.25 | B4:.25 C5:.25 B4:.25 A4:.25 G4:.5 F#4:.25 G4:.25 | A4:.25 B4:.25 A4:.25 F#4:.25 D4:.5 E4:.25 F#4:.25 | G4:1.5 D4:.5
+      | G4:.5 G4:.25 D4:.25 G4:.5 B4:.5 | D5 D5:.5 B4:.25 C5:.25 | D5:.5 B4:.25 C5:.25 D5:.5 D5:.25 E5:.25 | C5:.25 D5:.25 C5:.25 B4:.25 A4:.5 A4:.25 B4:.25
+      | C5:.5 C5:.25 D5:.25 E5:.5 D5:.25 C5:.25 | B4:.25 C5:.25 B4:.25 A4:.25 G4:.5 F#4:.25 G4:.25 | A4:.25 B4:.25 A4:.25 F#4:.25 D4:.5 E4:.25 F#4:.25 | G4:1.5 B4:.25 D5:.25
+      | G5:.5 G5:.5 G5:.5 F#5:.25 E5:.25 | F#5:.5 F#5:.5 F#5:.5 G5:.25 F#5:.25 | E5:.5 E5:.5 E5:.25 G5:.25 F#5:.25 E5:.25 | E5:.5 D5:.25 C#5:.25 D5:.5 E5:.25 D5:.25
+      | C5:.5 C5:.25 B4:.25 A4:.5 G4:.25 A4:.25 | B4:.25 C5:.25 B4:.25 A4:.25 G4:.5 F#4:.25 G4:.25 | A4:.25 B4:.25 A4:.25 F#4:.25 D4:.5 E4:.25 F#4:.25 | G4:1.5 B4:.25 D5:.25
+      | G5:.5 G5:.5 G5:.5 F#5:.25 E5:.25 | F#5:.5 F#5:.5 F#5:.5 G5:.25 F#5:.25 | E5:.5 E5:.5 E5:.25 G5:.25 F#5:.25 E5:.25 | E5:.5 D5:.25 C#5:.25 D5:.5 E5:.25 D5:.25
+      | C5:.5 C5:.25 B4:.25 A4:.5 G4:.25 A4:.25 | B4:.25 C5:.25 B4:.25 A4:.25 G4:.5 F#4:.25 G4:.25 | A4:.25 B4:.25 A4:.25 F#4:.25 D4:.5 E4:.25 F#4:.25 | G4:1.5 D4:.5`,
+    chords: 'G G G D C G D G G G G D C G D G G D Em D Am G D G G D Em D Am G D G',
+  },
+  // Slängpolska after Byss-Kalle (Carl Ersson Bössa, 1783-1847), who played the nyckelharpa
+  slangpolska: {
+    beatsPerBar: 3,
+    melody: `D5:.75 B4:.25 G4:.5 G4:.5 B4:.25 G4:.25 B4:.25 D5:.25 | A4:.75 B4:.25 G4:.5 G4:.5 B4:.25 G4:.25 B4:.25 D5:.25 | C5:.25 B4:.25 C5:.25 E5:.25 D5:.5 B4:.25 D5:.25 C5:.25 B4:.25 A4:.25 G4:.25 | F#4:.25 G4:.25 A4:.25 B4:.25 A4:.25 G4:.25 F#4:.25 E4:.25 D4
+      | D5:.75 B4:.25 G4:.5 G4:.5 B4:.25 G4:.25 B4:.25 D5:.25 | A4:.75 B4:.25 G4:.5 G4:.5 B4:.25 G4:.25 B4:.25 D5:.25 | C5:.25 B4:.25 C5:.25 E5:.25 D5:.5 B4:.25 D5:.25 C5:.25 B4:.25 A4:.25 G4:.25 | F#4:.25 G4:.25 A4:.25 B4:.25 A4:.5 B4:.25 A4:.25 G4
+      | D5:.5 D5:.5 D5:.5 E5:.25 F#5:.25 G5:.5 G5:.5 | G5:.5 F#5:.25 E5:.25 D5:.5 E5:.25 F#5:.25 G5:.5 B4:.5 | C5:.25 B4:.25 C5:.25 E5:.25 D5:.5 B4:.25 D5:.25 C5:.25 B4:.25 A4:.25 G4:.25 | F#4:.25 G4:.25 A4:.25 B4:.25 A4:.25 G4:.25 F#4:.25 E4:.25 D4
+      | D5:.5 D5:.5 D5:.5 E5:.25 F#5:.25 G5:.5 G5:.5 | G5:.5 F#5:.25 E5:.25 D5:.5 E5:.25 F#5:.25 G5:.5 B4:.5 | C5:.25 B4:.25 C5:.25 E5:.25 D5:.5 B4:.25 D5:.25 C5:.25 B4:.25 A4:.25 G4:.25 | F#4:.25 G4:.25 A4:.25 B4:.25 A4:.5 B4:.25 A4:.25 G4`,
+    chords: 'G G C D G G C D G G C D G G C D',
+  },
+  // Helan går (Swedish, 1800s), sung before the first glass
+  helan: {
     beatsPerBar: 4,
-    melody: `G4:1.5 G4:.5 G4 B4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 G4:.5 B4 D5 | E5:3 E5
-      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 E4:.5 E4 D4 | G4:3 E5
-      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 E5 | D5:1.5 B4:.5 B4 D5 | E5:3 E5
-      | D5:1.5 B4:.5 B4 G4 | A4:1.5 G4:.5 A4 B4 | G4:1.5 E4:.5 E4 D4 | G4:3 D4`,
-    chords: 'G D G C G D C G G D G C G D Em G',
+    melody: `B4:2 D5:2 | G4:3 B4 | A4 A4:.5 A4:.5 A4 A4 | B4 G4 G4:2
+      | B4:2 D5:2 | G4:3 B4 | A4 A4:.5 A4:.5 A4 A4 | G4:3 G4
+      | A4 D4 D4 D4 | B4 G4 G4:2 | A4 D4 D4 D4 | B4 G4 G4:2
+      | B4:2 D5:2 | G5:3 G5 | F#5 F#5:.5 F#5:.5 F#5 F#5 | G5:4`,
+    chords: 'G G D G G G D G D G D G G C D G',
   },
 };
 

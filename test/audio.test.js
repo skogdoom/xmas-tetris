@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SONGS, chordNotes, frequency, midi } from '../src/audio/songs.js';
-import { arrangementFor } from '../src/audio/arrangements.js';
+import { QUIET_STEPS, arrangementFor } from '../src/audio/arrangements.js';
 import { Band } from '../src/audio/band.js';
 import { SECRET_LEVEL, finaleLines, LEVEL_COUNT } from '../src/levels.js';
 
@@ -34,9 +34,12 @@ test('every level has a playable arrangement, and chapters only add parts', () =
   }
 });
 
-test('a level with a finale only adds parts on the way there', () => {
+test('a level with a finale only adds parts on the way there, apart from a quiet moment', () => {
   for (const level of [LEVEL_COUNT, SECRET_LEVEL]) for (let step = 1; step <= finaleLines(level); step++) {
-    const [before, now] = [step - 1, step].map((n) => arrangementFor(level, n));
+    if (level === SECRET_LEVEL && QUIET_STEPS.includes(step)) continue;
+    const last = level === SECRET_LEVEL && QUIET_STEPS.includes(step - 1) ? QUIET_STEPS[0] - 1 : step - 1;
+    const [before, now] = [last, step].map((n) => arrangementFor(level, n));
+    assert.ok(SONGS[now.song]);
     assert.ok(now.parts.size > before.parts.size || now.bpm > before.bpm);
     for (const part of before.parts) assert.ok(now.parts.has(part));
   }

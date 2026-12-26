@@ -1,5 +1,12 @@
 import { chordNotes, frequency } from './songs.js';
 
+/** The nearest note of the chord at least a third below, for a second voice. */
+function below(note, chord) {
+  let n = note - 3;
+  while (!chord.some((c) => (n - c) % 12 === 0)) n--;
+  return n;
+}
+
 /**
  * All instruments, built from oscillators and noise.
  * Works on any audio context, so it can also render to a buffer for checking.
@@ -29,6 +36,16 @@ export class Band {
       const t = at(start - from);
       const length = beats * beat;
       if (parts.has('lead')) this[lead](t, note + 12, length, 0.2);
+      if (parts.has('harpa')) this.harpa(t, note, length, 0.13);
+      if (parts.has('second')) this.harpa(t, below(note, chordNotes(song.chords[bar])), length, 0.06);
+      if (parts.has('voices')) { // close harmony, with nothing else to lean on
+        const second = below(note, chordNotes(song.chords[bar]));
+        for (const n of [note, second, below(second, chordNotes(song.chords[bar]))]) this.choir(t, n, length, 0.075);
+      }
+      if (parts.has('stack')) { // the tune an octave up, and a voice under it
+        this.choir(t, note + 12, length, 0.035);
+        this.choir(t, below(note + 12, chordNotes(song.chords[bar])), length, 0.03);
+      }
       if (parts.has('echo')) this.box(t, note + 24, length, 0.05);
       if (parts.has('flute')) this.flute(t, note, length, 0.09);
       if (parts.has('choir')) this.choir(t, note, length, 0.07);
@@ -42,7 +59,7 @@ export class Band {
       this.bass(time, chord[0] - 12, half * beat * 0.9, 0.2);
       if (half < song.beatsPerBar) this.bass(at(half), chord[2] - 12, half * beat * 0.9, 0.15);
     }
-    if (parts.has('tower')) this.tower(time, chord[0], 0.16);
+    if (parts.has('tower') && (song.beatsPerBar > 2 || bar % 2 === 0)) this.tower(time, chord[0], 0.16);
     if (parts.has('pluck')) {
       for (let i = 0; i < song.beatsPerBar; i++) {
         this.pluck(at(i), chord[[0, 2, 1, 2][i % 4]] + 12, 0.07);
@@ -62,20 +79,20 @@ export class Band {
       }
     }
     if (parts.has('tick')) for (let i = 0; i < song.beatsPerBar; i++) this.tick(at(i), i % 2 ? 1500 : 2100, 0.05);
-    if (parts.has('disco')) {
-      for (let i = 0; i < song.beatsPerBar; i++) {
-        this.drum(at(i), 0.34);
-        if (i % 2) this.clap(at(i), 0.1);
-      }
+    if (parts.has('drone')) for (const n of [55, 62]) this.pad(time, n, barLength, 0.04); // open strings
+    if (parts.has('dragspel')) { // the "pah" after each "oom" of the bass
+      const late = { 2: [0.5, 1.5], 3: [1, 2], 4: [1, 3] }[song.beatsPerBar];
+      for (const i of late) for (const n of chord) this.dragspel(at(i), n + 12, beat * 0.4, 0.035);
     }
-    if (parts.has('hats')) for (let i = 0.5; i < song.beatsPerBar; i++) this.#noise(at(i), 0.05, 0.06, 'highpass', 8000, 0.8);
-    if (parts.has('octaves')) {
-      for (let i = 0; i < song.beatsPerBar * 2; i++) this.bass(at(i / 2), chord[0] - 12 + (i % 2) * 12, beat * 0.32, 0.12);
+    if (parts.has('stomp')) { // a polska is stamped on one and three
+      for (let i = 0; i < song.beatsPerBar; i++) if (song.beatsPerBar !== 3 || i !== 1) this.drum(at(i), i ? 0.24 : 0.34);
     }
-    if (parts.has('strings')) { // a high run up at the end of every bar
-      this.pad(time, chord[0] + 36, barLength, 0.022);
-      [0, 1, 2, 0].forEach((n, i) => this.pluck(at(song.beatsPerBar - 1 + i / 4), chord[n] + (i === 3 ? 48 : 36), 0.05));
+    if (parts.has('voices')) this.choir(time, chord[0], barLength, 0.07);
+    if (parts.has('piano')) { // rolling chords over octaves in the left hand
+      for (let i = 0; i < song.beatsPerBar * 2; i++) this.piano(at(i / 2), chord[[0, 1, 2, 1][i % 4]] + (i % 8 > 3 ? 24 : 12), 0.075);
+      for (const n of [-12, 0]) this.piano(time, chord[0] + n, 0.09);
     }
+    if (parts.has('claps')) for (let i = 1; i < song.beatsPerBar; i += 2) this.clap(at(i), 0.09);
     if (parts.has('roll')) { // drums hurrying into the next bar
       for (let i = 0; i < 6; i++) this.drum(at(song.beatsPerBar - 1.5 + i / 4), 0.06 + i * 0.025);
     }
@@ -105,6 +122,48 @@ export class Band {
     const f = frequency(note);
     for (const [ratio, level, decay] of [[0.5, 0.5, 5], [1, 0.6, 3.6], [1.19, 0.3, 2.8], [1.5, 0.22, 2], [2, 0.35, 2.2], [2.74, 0.16, 1.1], [4.1, 0.08, 0.5]]) {
       this.#tone(t, 'sine', f * ratio, volume * level, 0.004, decay, 0.8);
+    }
+  }
+
+  /** Nyckelharpa: a bowed string, and the strings under it that ring along by themselves. */
+  harpa(t, note, length, volume) {
+    const f = frequency(note);
+    const gain = this.#envelope(t, volume, 0.025, length * 0.96, 0.06, 0.9);
+    const body = this.ctx.createBiquadFilter();
+    body.type = 'peaking';
+    body.frequency.value = 1100;
+    body.Q.value = 0.9;
+    body.gain.value = 5;
+    const top = this.ctx.createBiquadFilter();
+    top.frequency.value = Math.min(5200, 1400 + f * 3);
+    body.connect(top).connect(gain);
+    for (const [detune, level] of [[-5, 0.42], [4, 0.42]]) {
+      const osc = this.#osc('sawtooth', f, t, t + length + 0.2);
+      osc.detune.value = detune;
+      osc.connect(this.#gain(level)).connect(body);
+    }
+    this.#noise(t, 0.03, volume * 0.14, 'bandpass', 2600, 1);
+    this.#tone(t, 'sine', f, volume * 0.22, 0.02, 1.5, 0.9);
+    this.#tone(t, 'sine', f * 2, volume * 0.1, 0.02, 1.1, 0.9);
+  }
+
+  piano(t, note, volume) {
+    const f = frequency(note);
+    for (const [ratio, level, decay] of [[1, 0.6, 1.5], [1.003, 0.4, 1.3], [2.002, 0.3, 0.8], [3.006, 0.14, 0.45], [4.01, 0.07, 0.3]]) {
+      this.#tone(t, 'triangle', f * ratio, volume * level, 0.003, decay, 0.45);
+    }
+  }
+
+  /** Accordion: two reeds that do not quite agree. */
+  dragspel(t, note, length, volume) {
+    const gain = this.#envelope(t, volume, 0.02, length, 0.05, 0.35);
+    const filter = this.ctx.createBiquadFilter();
+    filter.frequency.value = 2100;
+    filter.connect(gain);
+    for (const detune of [-9, 9]) {
+      const osc = this.#osc('square', frequency(note), t, t + length + 0.2);
+      osc.detune.value = detune;
+      osc.connect(this.#gain(0.6)).connect(filter);
     }
   }
 
